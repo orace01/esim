@@ -51,6 +51,10 @@ test('pages publiques, en-têtes de sécurité et documents juridiques', async (
   assert.match(home.text, /<title>eSIM de voyage/);
   assert.match(home.text, /Catalogue de démonstration/);
   assert.match(home.text, /href="\/esim\/portugal"/);
+  assert.match(home.text, /role="combobox"[^>]*aria-controls="destination-suggestions"/);
+  assert.match(home.text, /placeholder="Où allez-vous \?"/);
+  assert.match(home.text, /id="destination-suggestions"[^>]*role="listbox"[^>]*hidden/);
+  assert.match(home.text, /data-destinations="[^"]*Japon/);
   const setCookie = home.headers.getSetCookie().join('; ');
   assert.match(setCookie, /treksim_csrf=/);
   assert.match(setCookie, /HttpOnly/);

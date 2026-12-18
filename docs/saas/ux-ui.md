@@ -13,14 +13,15 @@
   - accent `#ff6a2b` (icônes, accents) ; succès `#146c43` ; danger `#b42318` ; information `#eef3fb` ; avertissement `#fff4e0`.
   - Les actions principales utilisent l'encre `#0b0b0e` sur fond blanc (contraste élevé) ; l'orange est réservé aux accents graphiques.
 - **Typographie** : pile `"Inter", "Helvetica Neue", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif` (Inter non chargée depuis un CDN : repli système local, aucune requête tierce), titres `clamp()` responsives à interlettrage serré, interlignage 1.55.
-- **Composants** : grandes feuilles blanches arrondies (20–28 px) sur fond chaud, cartes de destination 20 px avec flèche ronde, hero en dégradé pêche/lavande, recherche en pilule, badges et boutons en pilules, tableaux scrollables, formulaires étiquetés, encarts d'alerte. Le bandeau de démonstration et les mentions de brouillon juridique restent visibles.
+- **Composants** : grandes feuilles blanches arrondies (20–28 px) sur fond chaud, cartes de destination 20 px avec flèche ronde, hero en dégradé pêche/lavande, recherche en pilule avec suggestions de destinations, badges et boutons en pilules, tableaux scrollables, formulaires étiquetés, encarts d'alerte. Le bandeau de démonstration et les mentions de brouillon juridique restent visibles.
+- **Recherche « Où allez-vous ? »** : champ pilule dans le hero, suggestions instantanées sous le champ (nom, code pays, région, prix d'entrée, nombre d'offres), navigation clavier (`↑`/`↓`, `Entrée`, `Échap`), fermeture au clic extérieur ; recherche insensible aux accents et disponible sur nom français, nom anglais, slug, code pays ou région ; repli sur `/destinations?q=` si aucune suggestion n'est retenue.
 
 ## 2. Carte des routes et pages
 
 ### Public (indexable)
 | Route | Page | Rôle |
 |---|---|---|
-| `GET /` | Accueil | Proposition de valeur, hero, destination search, destinations populaires, comment ça marche, FAQ, bandeau CTA |
+| `GET /` | Accueil | Proposition de valeur, hero, recherche de destination avec suggestions, destinations populaires, comment ça marche, FAQ, bandeau CTA |
 | `GET /destinations` | Liste des destinations | Recherche `?q=` (slug, nom, code pays) |
 | `GET /esim/:slug` | Destination et offres | Forfaits de la destination, prix, CTA commander |
 | `GET /contact` | Aide / contact | FAQ courte + formulaire de support (pré-remplissage `?ref=`) |
@@ -76,13 +77,13 @@ Voir `docs/saas/back-office.md` (`/admin`, `/admin/commandes`, `/admin/catalogue
 | Formulaire invalide | Messages ciblés (e-mail invalide, CGV non acceptée, mots de passe) |
 | Accès admin sans droit | 403 ou redirection connexion avec `next` |
 
-Le JS client (`public/app.js`, 61 lignes) gère uniquement : confirmation explicite du remboursement par saisie de la référence de commande, copie du LPA/QR, menu mobile, masquage/affichage d'accessoires.
+Le JS client (`public/app.js`) gère uniquement : suggestions de la recherche « Où allez-vous ? » (combobox clavier/souris), confirmation explicite du remboursement par saisie de la référence de commande, copie du LPA/QR, menu mobile, masquage/affichage d'accessoires.
 
 ## 5. Responsive et accessibilité
 
 - Mise en page max 1120 px, grilles `hero`, `checkout`, `admin` repliées sur une colonne sous ~900 px ; la page commande utilise un conteneur large pour que le bloc QR/LPA et le détail restent lisibles sur mobile.
 - Cibles tactiles ≥ 44 px pour les actions principales ; menus repliables sur mobile.
-- Sémantique : en-tête/pied de page `<header>/<nav>/<main>/<footer>`, titres hiérarchisés, étiquettes `<label for>` sur les champs, `aria-current`/`aria-label` sur la navigation, `role="alert"` pour les messages d'erreur pertinents.
+- Sémantique : en-tête/pied de page `<header>/<nav>/<main>/<footer>`, titres hiérarchisés, étiquettes `<label for>` sur les champs, `aria-current`/`aria-label` sur la navigation, `role="alert"` pour les messages d'erreur pertinents ; recherche « Où allez-vous ? » en `role="combobox"` avec `aria-controls`, `aria-expanded`, `aria-activedescendant` et options `role="option"`.
 - Focus clavier visible via styles d'anneau ; pas de piège de focus ; lien d'évitement non implémenté (à ajouter).
 - Contrastes : palette foncée sur clair ; à revérifier avec un outil d'audit (non mesuré ici).
 - **Non vérifié** : audit lecteur d'écran, zoom 200 %, `prefers-reduced-motion`. Aucun score Lighthouse/Axe n'a été mesuré.

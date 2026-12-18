@@ -169,19 +169,16 @@ code {
   border: 0;
 }
 .hero-inner {
-  position: relative; overflow: hidden; text-align: center;
+  position: relative; overflow: visible; text-align: center;
   padding: clamp(2.25rem, 5vw, 4rem) clamp(1rem, 4vw, 3rem) clamp(2rem, 4.5vw, 3.25rem);
   border-radius: 32px;
   background:
+    radial-gradient(circle 210px at 92% 104%, rgba(255, 255, 255, 0.36), rgba(255, 255, 255, 0) 100%),
     radial-gradient(60% 90% at 12% 18%, rgba(255, 190, 150, 0.65), transparent 60%),
     radial-gradient(55% 80% at 88% 12%, rgba(244, 214, 255, 0.7), transparent 62%),
     linear-gradient(118deg, #ffe1cb 0%, #fff0d2 44%, #fff7e4 68%, #f8e7fb 100%);
   border: 1px solid rgba(255, 255, 255, 0.7);
   box-shadow: 0 10px 40px rgba(120, 80, 40, 0.07);
-}
-.hero-inner::after {
-  content: ""; position: absolute; width: 420px; height: 420px; right: -140px; bottom: -230px;
-  border-radius: 50%; background: rgba(255, 255, 255, 0.35); pointer-events: none;
 }
 .hero-badge-row { display: flex; justify-content: center; align-items: center; gap: 0.5rem; flex-wrap: wrap; position: relative; z-index: 1; }
 .pill-badge {
@@ -316,16 +313,59 @@ code {
   width: 100%; max-width: 640px; margin: 0 auto; padding: 0.35rem 0.4rem 0.35rem 1.15rem;
   background: #fff; border: 1px solid rgba(11, 11, 14, 0.06); border-radius: var(--radius-pill);
   box-shadow: 0 10px 30px rgba(80, 50, 20, 0.12);
-  position: relative; z-index: 1; transition: box-shadow 0.15s, border-color 0.15s;
+  position: relative; z-index: 30; transition: box-shadow 0.15s, border-color 0.15s;
 }
 .search-pill:focus-within { border-color: rgba(255, 106, 43, 0.55); box-shadow: 0 10px 30px rgba(80, 50, 20, 0.14), 0 0 0 4px rgba(255, 106, 43, 0.14); }
 .search-icon { display: inline-flex; color: var(--brand); flex-shrink: 0; }
-.search-pill input {
+.search-form.search-pill input {
   flex: 1 1 160px; min-width: 0; border: 0; background: transparent; padding: 0.55rem 0.3rem;
   font: inherit; font-size: 0.98rem; color: var(--ink); border-radius: 0;
 }
-.search-pill input:focus { outline: none; }
+.search-form.search-pill input:focus { outline: none; }
 .search-pill .btn { flex-shrink: 0; }
+
+/* Suggestions « Où allez-vous ? » */
+.search-suggestions {
+  position: absolute; left: 0; right: 0; top: calc(100% + 0.55rem); z-index: 60;
+  padding: 0.55rem; text-align: left;
+  background: #fff; border: 1px solid var(--line); border-radius: 24px;
+  box-shadow: 0 22px 60px rgba(24, 18, 12, 0.18), 0 4px 14px rgba(24, 18, 12, 0.07);
+  max-height: min(62vh, 440px); overflow-y: auto; overscroll-behavior: contain;
+  animation: menu-in 0.16s ease-out;
+}
+.search-suggestions[hidden] { display: none; }
+.suggestion-heading {
+  margin: 0; padding: 0.35rem 0.7rem 0.3rem;
+  font-size: 0.7rem; font-weight: 700; letter-spacing: 0.09em; text-transform: uppercase; color: var(--taupe);
+}
+.suggestion-item {
+  display: flex; align-items: center; gap: 0.75rem;
+  padding: 0.55rem 0.65rem; border-radius: 16px;
+  color: var(--ink); text-decoration: none; transition: background 0.12s;
+}
+.suggestion-item:hover, .suggestion-item[aria-selected="true"] { background: var(--surface-soft); color: var(--ink); }
+.suggestion-item:focus-visible { outline: 3px solid var(--brand); outline-offset: -2px; }
+.suggestion-flag {
+  display: inline-grid; place-items: center; width: 42px; height: 34px; flex-shrink: 0;
+  border-radius: 12px; background: var(--soft); color: #4a4037;
+  font-size: 0.72rem; font-weight: 750; letter-spacing: 0.05em;
+}
+.suggestion-item[aria-selected="true"] .suggestion-flag { background: #fff; }
+.suggestion-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.1rem; }
+.suggestion-name { font-size: 0.94rem; font-weight: 650; line-height: 1.25; }
+.suggestion-meta {
+  font-size: 0.79rem; color: var(--muted); line-height: 1.35;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.suggestion-arrow { display: inline-flex; color: var(--taupe); flex-shrink: 0; font-size: 1.25rem; line-height: 1; }
+.suggestion-empty { margin: 0; padding: 0.75rem 0.7rem 0.6rem; font-size: 0.9rem; color: var(--muted); }
+.suggestion-all {
+  display: flex; align-items: center; justify-content: space-between; gap: 0.75rem;
+  margin-top: 0.35rem; padding: 0.7rem 0.75rem 0.55rem; border-top: 1px solid var(--line);
+  color: var(--brand-dark); font-size: 0.87rem; font-weight: 650; text-decoration: none;
+  border-radius: 0 0 16px 16px;
+}
+.suggestion-all:hover { background: var(--brand-soft); color: var(--brand-dark); }
 
 .search-form input, .filters-form input, .filters-form select, .field input, .field select, .field textarea, .price-form input, .danger-zone input {
   font: inherit; color: var(--ink); background: #fff; border: 1px solid #d9d2c9;
@@ -585,8 +625,11 @@ mark.placeholder { background: #ffe9a8; color: #5a3f00; padding: 0.05em 0.3em; b
   .page-head { padding: 1.6rem 0 1.5rem; }
   .search-pill { flex-wrap: wrap; border-radius: 24px; padding: 0.55rem; gap: 0.35rem; }
   .search-pill .search-icon { display: none; }
-  .search-pill input { flex: 1 1 100%; padding: 0.55rem 0.7rem; }
+  .search-form.search-pill input { flex: 1 1 100%; padding: 0.55rem 0.7rem; }
   .search-pill .btn { flex: 1 1 100%; }
+  .search-suggestions { top: calc(100% + 0.45rem); border-radius: 20px; max-height: min(58vh, 380px); }
+  .suggestion-item { padding: 0.55rem 0.5rem; gap: 0.6rem; }
+  .suggestion-all { padding: 0.7rem 0.55rem 0.5rem; }
   .hero-facts { gap: 0.45rem 0.9rem; font-size: 0.8rem; }
   .pill-badge { font-size: 0.74rem; }
 }

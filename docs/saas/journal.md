@@ -188,3 +188,20 @@ Tenir ce journal à jour pour permettre la reprise après interruption. Chaque e
 - **Vérifié** : `npm test` 18 pass / 0 fail ; rendu Markdown des 7 fichiers contrôlé (titres, listes, liens, placeholders surlignés, aucun résidu Markdown).
 - **Statut** : brouillons toujours à valider juridiquement ; remplacer nom d'entreprise et e-mail du support dès réception.
 - **Correctif rendu** : suppression du `h1` Markdown en double sur `/legal/*` (titre conservé une seule fois depuis le gabarit) et test d'intégration ajouté (un seul `h1` par page légale).
+
+---
+
+## 2026-12-18 — Recherche « Où allez-vous ? » avec suggestions (inspirée de yesim.app/fr)
+
+- **Demande propriétaire** : s'inspirer de la partie « Où allez-vous » de `https://yesim.app/fr/` et l'ajouter au site.
+- **Analyse de la référence** : la page yesim.app/fr place dans son hero un champ pilule « Où avez-vous besoin d'Internet ? » qui ouvre, à la saisie, une liste de destinations suggérées (drapeau/code, nom, prix d'entrée) et permet d'ouvrir la fiche pays ; aucun logo, texte, visuel ni actif tiers n'a été repris.
+- **Fait** :
+  - `app/src/web/views/public.js` : le formulaire du hero devient une recherche avec suggestions (`data-destination-search`) ; un index JSON échappé (`data-destinations`) fournit slug, nom français/anglais, code pays, région, prix d'entrée et nombre d'offres des destinations actives ; placeholder et libellé « Où allez-vous ? » ; conteneur `role="listbox"` masqué par défaut.
+  - `app/public/app.js` : suggestions instantanées filtrées sur nom français/anglais, slug, code pays ou région, insensibles aux accents ; classement préfixe puis sous-chaîne ; navigation clavier (`↑`/`↓`, `Entrée`, `Échap`), `role="combobox"`, `aria-expanded`, `aria-activedescendant`, options `role="option"` ; fermeture par clic extérieur ou perte de focus ; état vide explicite ; lien « Voir toutes les destinations » vers `/destinations?q=…` ; repli sur la soumission GET classique.
+  - `app/public/styles.css` : panneau de suggestions blanc flottant sous la pilule (z-index au-dessus du hero et de la feuille suivante), lignes avec badge code pays, nom, méta (dès prix · région · nombre d'offres) et chevron, état sélectionné/survol, adaptation mobile 320–390 px ; correction de la double bordure du champ pilule (sélecteur `.search-form.search-pill input`).
+  - `app/tests/integration.test.js` : assertions sur le markup combobox, le placeholder et l'index de destinations.
+  - `app/tests/e2e.py` : scénario desktop (ouverture, suggestion Japon, flèches, Échap, recherche « asie », insensibilité aux accents « etats » → États-Unis, état vide, validation clavier vers `/esim/japon`) et scénario mobile (suggestion Thaïlande confinée dans l'écran, pas de débordement, Échap).
+  - `docs/saas/ux-ui.md` : composant et comportement de la recherche documentés.
+- **Vérifié** : `npm test` 18 pass / 0 fail ; `E2E_SCREENSHOTS=1 python3 tests/e2e.py` → **E2E OK** ; contrôle Playwright local 1440/390/320 px (suggestions visibles, encadré dans l'écran, aucun débordement horizontal, aucune erreur JS, navigation vers la fiche destination).
+- **Limites** : la recherche s'appuie sur le catalogue actuellement en base (démo) ; pas de recherche par ville ni de filtres par région dans les suggestions ; pas d'audit lecteur d'écran outillé.
+- **Statut** : fonctionnalité ajoutée localement, prête à déployer en démo Vercel ; production toujours bloquée par les mêmes points (identité légale, comptes Stripe/Airalo, persistance).

@@ -40,6 +40,162 @@
     else if (desktopQuery.addListener) desktopQuery.addListener(onViewportChange);
   }
 
+  var searchForm = document.querySelector('[data-destination-search]');
+  if (searchForm) {
+    var searchInput = searchForm.querySelector('#destination-search');
+    var searchPanel = searchForm.querySelector('[data-search-suggestions]');
+    var destinations = [];
+    try { destinations = JSON.parse(searchForm.getAttribute('data-destinations') || '[]'); } catch (e) { destinations = []; }
+    var searchItems = [];
+    var activeSearchIndex = -1;
+    var normalizeSearch = function (value) {
+      return String(value || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    };
+    var closeSearch = function () {
+      searchPanel.hidden = true;
+      searchPanel.textContent = '';
+      searchItems = [];
+      activeSearchIndex = -1;
+      searchInput.setAttribute('aria-expanded', 'false');
+      searchInput.removeAttribute('aria-activedescendant');
+    };
+    var setActiveSearch = function (index) {
+      if (!searchItems.length) return;
+      activeSearchIndex = index;
+      searchItems.forEach(function (item, i) {
+        item.setAttribute('aria-selected', i === activeSearchIndex ? 'true' : 'false');
+        if (i === activeSearchIndex && item.scrollIntoView) item.scrollIntoView({ block: 'nearest' });
+      });
+      searchInput.setAttribute('aria-activedescendant', searchItems[activeSearchIndex].id);
+    };
+    var renderSearch = function () {
+      var query = searchInput.value.trim();
+      if (!query) { closeSearch(); return; }
+      var needle = normalizeSearch(query);
+      var matches = destinations.map(function (dest, order) {
+        var name = normalizeSearch(dest.name);
+        var nameEn = normalizeSearch(dest.nameEn);
+        var slug = normalizeSearch(dest.slug);
+        var code = normalizeSearch(dest.code);
+        var region = normalizeSearch(dest.region);
+        var score = -1;
+        if (name.indexOf(needle) === 0 || nameEn.indexOf(needle) === 0 || slug.indexOf(needle) === 0 || code === needle) score = 0;
+        else if (name.indexOf(needle) !== -1 || nameEn.indexOf(needle) !== -1 || slug.indexOf(needle) !== -1 || region.indexOf(needle) !== -1) score = 1;
+        return { dest: dest, order: order, score: score };
+      }).filter(function (entry) { return entry.score >= 0; })
+        .sort(function (a, b) { return a.score - b.score || a.order - b.order; });
+
+      searchPanel.textContent = '';
+      searchItems = [];
+      activeSearchIndex = -1;
+      searchInput.removeAttribute('aria-activedescendant');
+
+      var heading = document.createElement('p');
+      heading.className = 'suggestion-heading';
+      heading.textContent = 'Destinations';
+      searchPanel.appendChild(heading);
+
+      if (!matches.length) {
+        var empty = document.createElement('p');
+        empty.className = 'suggestion-empty';
+        empty.textContent = 'Aucune destination pour « ' + query + ' ». Essayez un pays ou une région.';
+        searchPanel.appendChild(empty);
+      } else {
+        matches.forEach(function (entry, index) {
+          var dest = entry.dest;
+          var link = document.createElement('a');
+          link.className = 'suggestion-item';
+          link.href = '/esim/' + encodeURIComponent(dest.slug);
+          link.id = 'destination-option-' + index;
+          link.setAttribute('role', 'option');
+          link.setAttribute('aria-selected', 'false');
+          link.tabIndex = -1;
+
+          var flag = document.createElement('span');
+          flag.className = 'suggestion-flag';
+          flag.setAttribute('aria-hidden', 'true');
+          flag.textContent = dest.code || '?';
+
+          var body = document.createElement('span');
+          body.className = 'suggestion-body';
+          var name = document.createElement('span');
+          name.className = 'suggestion-name';
+          name.textContent = dest.name;
+          var meta = document.createElement('span');
+          meta.className = 'suggestion-meta';
+          var parts = [];
+          if (dest.from) parts.push('Dès ' + dest.from);
+          if (dest.region) parts.push(dest.region);
+          if (dest.packages) parts.push(dest.packages + (dest.packages > 1 ? ' offres' : ' offre'));
+          meta.textContent = parts.join(' · ') || 'Voir les offres';
+          body.appendChild(name);
+          body.appendChild(meta);
+
+          var arrow = document.createElement('span');
+          arrow.className = 'suggestion-arrow';
+          arrow.setAttribute('aria-hidden', 'true');
+          arrow.textContent = '›';
+
+          link.appendChild(flag);
+          link.appendChild(body);
+          link.appendChild(arrow);
+          searchPanel.appendChild(link);
+          searchItems.push(link);
+        });
+      }
+
+      var all = document.createElement('a');
+      all.className = 'suggestion-all';
+      all.href = '/destinations?q=' + encodeURIComponent(query);
+      all.textContent = matches.length ? 'Voir toutes les destinations' : 'Ouvrir la recherche complète';
+      searchPanel.appendChild(all);
+      searchPanel.hidden = false;
+      searchInput.setAttribute('aria-expanded', 'true');
+    };
+
+    searchInput.addEventListener('input', renderSearch);
+    searchInput.addEventListener('focus', function () {
+      if (searchInput.value.trim()) renderSearch();
+    });
+    searchInput.addEventListener('keydown', function (event) {
+      if (event.key === 'ArrowDown') {
+        if (searchPanel.hidden) renderSearch();
+        if (!searchPanel.hidden && searchItems.length) {
+          event.preventDefault();
+          setActiveSearch(activeSearchIndex < 0 ? 0 : (activeSearchIndex + 1) % searchItems.length);
+        }
+      } else if (event.key === 'ArrowUp') {
+        if (!searchPanel.hidden && searchItems.length) {
+          event.preventDefault();
+          setActiveSearch(activeSearchIndex <= 0 ? searchItems.length - 1 : activeSearchIndex - 1);
+        }
+      } else if (event.key === 'Enter') {
+        if (!searchPanel.hidden && activeSearchIndex >= 0 && searchItems[activeSearchIndex]) {
+          event.preventDefault();
+          window.location.href = searchItems[activeSearchIndex].href;
+        }
+      } else if (event.key === 'Escape') {
+        if (!searchPanel.hidden) {
+          event.preventDefault();
+          closeSearch();
+        }
+      }
+    });
+    // Garde le focus dans le champ lorsqu'on clique une suggestion (navigation immédiate).
+    searchPanel.addEventListener('mousedown', function (event) { event.preventDefault(); });
+    searchPanel.addEventListener('click', function (event) {
+      if (event.target.closest && event.target.closest('a')) closeSearch();
+    });
+    searchForm.addEventListener('focusout', function () {
+      window.setTimeout(function () {
+        if (!searchForm.contains(document.activeElement)) closeSearch();
+      }, 120);
+    });
+    document.addEventListener('click', function (event) {
+      if (!searchPanel.hidden && !searchForm.contains(event.target)) closeSearch();
+    });
+  }
+
   document.querySelectorAll('[data-copy-target]').forEach(function (button) {
     button.addEventListener('click', function () {
       var target = document.getElementById(button.getAttribute('data-copy-target'));

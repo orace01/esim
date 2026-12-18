@@ -1,4 +1,4 @@
-import { escapeHtml, formatEuro, noticeFromQuery } from '../html.js';
+import { escapeHtml, formatEuro, noticeFromQuery, safeJson } from '../html.js';
 
 function alerts({ notice, error }) {
   return `${notice ? `<div class="alert alert-success" role="status">${escapeHtml(notice)}</div>` : ''}
@@ -34,6 +34,15 @@ export function homePage({ destinations, searchParams, user }) {
   const { notice, error } = noticeFromQuery(searchParams);
   const popular = destinations.slice(0, 8);
   const quick = destinations.slice(0, 5);
+  const searchIndex = destinations.map((d) => ({
+    slug: d.slug,
+    name: d.name_fr,
+    nameEn: d.name_en || '',
+    code: d.country_code || '',
+    region: d.region || '',
+    from: d.from_price_cents != null ? formatEuro(d.from_price_cents) : '',
+    packages: Number(d.package_count || 0),
+  }));
   return `
   <section class="hero">
     <div class="container hero-inner">
@@ -43,11 +52,12 @@ export function homePage({ destinations, searchParams, user }) {
       </div>
       <h1 class="hero-title">Votre forfait data prêt<br class="hide-sm"> avant l’embarquement.</h1>
       <p class="lead hero-lead">Choisissez votre destination, payez en ligne et recevez un QR code d’installation. À l’arrivée, activez votre eSIM et gardez votre carte SIM habituelle pour vos appels et messages.</p>
-      <form class="search-form search-pill" method="get" action="/destinations" role="search">
-        <label class="sr-only" for="destination-search">Rechercher une destination</label>
+      <form class="search-form search-pill" method="get" action="/destinations" role="search" data-destination-search data-destinations="${escapeHtml(safeJson(searchIndex))}">
+        <label class="sr-only" for="destination-search">Où allez-vous ?</label>
         <span class="search-icon" aria-hidden="true">${ICONS.search}</span>
-        <input id="destination-search" name="q" type="search" placeholder="Où allez-vous ? Ex. Portugal, Japon, Maroc…" maxlength="80">
+        <input id="destination-search" name="q" type="search" placeholder="Où allez-vous ?" maxlength="80" autocomplete="off" enterkeyhint="search" role="combobox" aria-expanded="false" aria-controls="destination-suggestions" aria-autocomplete="list" aria-haspopup="listbox">
         <button class="btn btn-accent search-submit" type="submit">Trouver mon eSIM</button>
+        <div class="search-suggestions" id="destination-suggestions" role="listbox" aria-label="Destinations suggérées" data-search-suggestions hidden></div>
       </form>
       <div class="quick-destinations">
         <span class="small muted">Destinations populaires :</span>

@@ -107,6 +107,38 @@ db.close();
             assert page.locator('a[href="/esim/portugal"]').count() >= 1
             page.screenshot(path=str(tmpdir / "home-desktop.png"), full_page=True)
 
+            # Recherche « Où allez-vous ? » : suggestions, clavier, fermeture, navigation.
+            search_input = page.locator("#destination-search")
+            search_panel = page.locator("#destination-suggestions")
+            assert not search_panel.is_visible(), "Suggestions fermées par défaut"
+            search_input.click()
+            search_input.type("jap", delay=40)
+            search_panel.wait_for(state="visible")
+            assert search_input.get_attribute("aria-expanded") == "true"
+            assert search_panel.locator(".suggestion-item").count() == 1
+            assert "Japon" in search_panel.locator(".suggestion-item").first.inner_text()
+            page.keyboard.press("ArrowDown")
+            assert search_panel.locator('.suggestion-item[aria-selected="true"]').count() == 1
+            page.keyboard.press("Escape")
+            assert not search_panel.is_visible(), "Échap referme les suggestions"
+            assert search_input.get_attribute("aria-expanded") == "false"
+            search_input.fill("asie")
+            search_panel.wait_for(state="visible")
+            assert search_panel.locator(".suggestion-item").count() >= 2
+            search_input.fill("etats")
+            search_panel.wait_for(state="visible")
+            assert "États-Unis" in search_panel.locator(".suggestion-item").first.inner_text()
+            search_input.fill("zzzz")
+            search_panel.wait_for(state="visible")
+            assert search_panel.locator(".suggestion-empty").count() == 1
+            search_input.fill("jap")
+            search_panel.wait_for(state="visible")
+            page.keyboard.press("ArrowDown")
+            page.keyboard.press("Enter")
+            page.wait_for_url("**/esim/japon")
+            assert page.locator("h1").inner_text().strip() == "eSIM Japon"
+            page.goto(base + "/", wait_until="networkidle")
+
             page.click('a[href="/esim/portugal"]')
             page.wait_for_url("**/esim/portugal")
             assert page.locator("h1").inner_text().strip() == "eSIM Portugal"
@@ -150,6 +182,19 @@ db.close();
             account_page.goto(base + "/", wait_until="networkidle")
             overflow = account_page.evaluate("document.documentElement.scrollWidth > window.innerWidth + 1")
             assert overflow is False, "Débordement horizontal sur mobile (accueil)"
+
+            # Recherche mobile : suggestions dans l'écran, fermeture Échap.
+            mobile_search = account_page.locator("#destination-search")
+            mobile_search.click()
+            mobile_search.type("tha", delay=40)
+            mobile_panel = account_page.locator("#destination-suggestions")
+            mobile_panel.wait_for(state="visible")
+            assert "Thaïlande" in mobile_panel.locator(".suggestion-item").first.inner_text()
+            mobile_box = mobile_panel.bounding_box()
+            assert mobile_box and mobile_box["x"] >= 0 and mobile_box["x"] + mobile_box["width"] <= 390.5
+            assert account_page.evaluate("document.documentElement.scrollWidth > window.innerWidth + 1") is False
+            account_page.keyboard.press("Escape")
+            assert not mobile_panel.is_visible(), "Échap referme les suggestions mobiles"
 
             # Menu mobile repliable : fermé par défaut, ouverture, fermeture clavier et navigation.
             nav_toggle = account_page.locator("[data-nav-toggle]")
