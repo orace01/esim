@@ -36,18 +36,13 @@ npm run test:e2e             # parcours Chromium Playwright (serveur temporaire,
 
 Dépôt initialisé sur la branche `main`. Les secrets, bases SQLite locales, `node_modules`, journaux et artefacts `.vercel/` sont exclus par `.gitignore`.
 
-## Déploiement Vercel : état réel
+## Déploiement Vercel : démo en ligne, production non prête
 
-**Le déploiement Vercel en production n'est pas possible en l'état**, et aucun déploiement n'a été effectué (aucun compte ni jeton Vercel, aucune autorisation de déploiement, aucun compte de paiement/fournisseur).
+Une **démo publique** est en ligne sur https://esim-gamma-drab.vercel.app/ (projet Vercel `oraces-projects/esim`, Root Directory `app`, branche `main`). Elle tourne en mode démo (`APP_ENV=demo`, paiement et eSIM simulés `fixture`) avec SQLite éphémère dans `/tmp` : les données peuvent disparaître entre instances/cold starts et aucune vraie vente n'est possible.
 
-Blocages :
+**Le produit n'est toujours pas prêt pour une production réelle** (identité légale et textes à valider, comptes Stripe/Airalo, persistance fiable, sauvegardes, supervision).
 
-1. **Stockage** : l'application repose sur SQLite fichier (`DATABASE_PATH`, `app/data/treksim.sqlite`). Les fonctions Vercel n'offrent pas de système de fichiers persistant en écriture (seul `/tmp` est disponible et éphémère) : commandes, comptes, sessions et billets seraient perdus d'une instance/cold start à l'autre.
-2. **Traitements en arrière-plan** : `server.js` lance une boucle `setInterval` (`pumpJobs`) toutes les 5 secondes ; un processus serveur long n'est pas le modèle des fonctions serverless.
-3. **Configuration de production** : `validateRuntimeConfig` interdit les fixtures en production et exige des secrets réels (Stripe, Airalo) actuellement absents ; le catalogue de démonstration est refusé en production.
-4. **Identité et juridique** : identité légale, domaine et textes validés non fournis.
-
-Analyse détaillée et options : [`docs/saas/deploiement-vercel.md`](docs/saas/deploiement-vercel.md).
+Détails, variables configurées, vérifications et options de migration : [`docs/saas/deploiement-vercel.md`](docs/saas/deploiement-vercel.md).
 
 ## Documents utiles
 

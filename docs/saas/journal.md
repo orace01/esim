@@ -146,3 +146,18 @@ Tenir ce journal à jour pour permettre la reprise après interruption. Chaque e
   - Commit initial créé.
 - **Commandes exécutées** : `git init -b main`, `git add .`, `git check-ignore`, analyse des valeurs de `.env.local` dans les fichiers suivis (aucune occurrence), `git commit`.
 - **Statut** : dépôt git local prêt ; **non déployable en production sur Vercel en l'état** (persistance SQLite et traitements asynchrones incompatibles avec les fonctions serverless). Aucun dépôt distant créé, aucun push, aucun projet ni déploiement Vercel, aucune autorisation de production.
+
+---
+
+## 2026-12-18 — Mise en ligne Vercel (démo) et dépôt distant
+
+- **Demandes propriétaire** : pousser le dépôt sur `https://github.com/orace01/esim.git`, mettre le site en ligne sur Vercel, se connecter au projet existant.
+- **Fait** :
+  - Dépôt cloné/déplacé dans `/home/orace/saas/esim`, remote `origin` aligné sur GitHub, branche `main` poussée (`b84d87e`, puis `a3c363c`, puis `aed8f00`).
+  - CLI Vercel locale (v68.0.0, session déjà authentifiée) utilisée sur le projet `oraces-projects/esim` ; variables de production ajoutées via `vercel env add` (valeurs masquées dans les sorties) : `APP_ENV=demo`, `APP_URL`, `DATABASE_PATH=/tmp/treksim.sqlite`, `APP_ENCRYPTION_KEY` aléatoire, `PAYMENT_PROVIDER=fixture`, `ALLOW_FIXTURE_PAYMENTS=1`, `SUPPLIER_PROVIDER=fixture`, `TRUST_PROXY=1`.
+  - `app/src/runtime.js` (initialisation partagée + auto-amorçage démo sur base vide) et export default serverless dans `app/server.js` ; cookies `Secure` dès `APP_URL` HTTPS ; `app/vercel.json` avec `includeFiles` pour `app/{src,scripts,legal,public}/**`.
+  - Suppression de l'adaptateur `api/index.js` après constat que le preset Node prend `server.js` comme entrypoint racine et que les rewrites masquaient les chemins.
+- **Commandes clés** : `vercel build --prod`, `git push origin main`, `vercel ls/inspect`, tests HTTP `curl`/Python sur l'URL publique, `npm test` (18 pass / 0 fail).
+- **Vérifié en ligne** : `/healthz` 200 ; pages publiques, CSS/JS, destinations, pages légales, contact, connexion/inscription 200 ; parcours commande invité → paiement démo → QR/LPA livré ; inscription/compte/reconnexion ; admin redirige vers connexion ; webhook fixture 404 ; en-têtes de sécurité présents.
+- **Limites** : SQLite dans `/tmp` éphémère et non partagé entre instances ; catalogue démo ré-amorcé à froid ; paiement/eSIM simulés ; aucun compte admin créé ; textes juridiques brouillons ; aucune sauvegarde/supervision. URL : https://esim-gamma-drab.vercel.app/ — **démo publique, pas production fiable**.
+- **Statut** : en ligne et fonctionnel en démo ; production réelle toujours bloquée (base managée ou VPS, comptes Stripe/Airalo, identité légale, validation juridique).
