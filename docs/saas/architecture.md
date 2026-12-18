@@ -129,4 +129,4 @@ Points à trancher avant lancement : hébergement, domaine, TLS, sauvegardes tes
 - Airalo : adaptateur et mapping codés et testés en fixtures (endpoints v2 : token, commande, recherche de commande, catalogue paginé) ; **aucun appel réel effectué**.
 - Pas de multi-tenant : application mono-organisation ; l'« isolation » testée est le contrôle d'accès objet client/staff.
 - Pas de facturation PDF, pas d'export comptable, pas de gestion de litiges.
-- Recherche/extraction : le catalogue de démonstration contient 12 destinations et 48 offres synthétiques.
+- Recherche/extraction : le catalogue de démonstration contient 196 destinations (pays et territoires, couverture alignée sur la liste publique de yesim.app/fr constatée le 2026-12-18) et 784 offres synthétiques (4 par destination).

@@ -15,6 +15,7 @@
 - **Typographie** : pile `"Inter", "Helvetica Neue", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif` (Inter non chargée depuis un CDN : repli système local, aucune requête tierce), titres `clamp()` responsives à interlettrage serré, interlignage 1.55.
 - **Composants** : grandes feuilles blanches arrondies (20–28 px) sur fond chaud, cartes de destination 20 px avec flèche ronde, hero en dégradé pêche/lavande, recherche en pilule avec suggestions de destinations, badges et boutons en pilules, tableaux scrollables, formulaires étiquetés, encarts d'alerte. Le bandeau de démonstration et les mentions de brouillon juridique restent visibles.
 - **Recherche « Où allez-vous ? »** : champ pilule dans le hero, suggestions instantanées sous le champ (nom, code pays, région, prix d'entrée, nombre d'offres), navigation clavier (`↑`/`↓`, `Entrée`, `Échap`), fermeture au clic extérieur ; recherche insensible aux accents et disponible sur nom français, nom anglais, slug, code pays ou région ; repli sur `/destinations?q=` si aucune suggestion n'est retenue.
+- **Catalogue et filtres** : 196 destinations de démonstration (pays et territoires, couverture alignée sur la liste publique de yesim.app/fr au 2026-12-18 ; offres et prix synthétiques) dont 12 populaires ; 8 régions (Europe 50, Asie 32, Afrique 41, Moyen-Orient 12, Amérique du Nord 12, Amérique du Sud 13, Caraïbes 27, Océanie 9). L'accueil présente les destinations populaires et des puces de région ; `/destinations` propose recherche, puces de région avec compteurs, tri (populaires, A→Z, prix croissant) et réinitialisation. Les produits « Mondiaux » et « Villes » de la référence ne sont pas repris (pas d'offres correspondantes).
 
 ## 2. Carte des routes et pages
 
@@ -22,7 +23,7 @@
 | Route | Page | Rôle |
 |---|---|---|
 | `GET /` | Accueil | Proposition de valeur, hero, recherche de destination avec suggestions, destinations populaires, comment ça marche, FAQ, bandeau CTA |
-| `GET /destinations` | Liste des destinations | Recherche `?q=` (slug, nom, code pays) |
+| `GET /destinations` | Liste des destinations | Recherche `?q=` (nom FR/EN, slug, code pays, région, insensible aux accents), filtre `?region=`, tri `?tri=az|prix` et compteurs par région |
 | `GET /esim/:slug` | Destination et offres | Forfaits de la destination, prix, CTA commander |
 | `GET /contact` | Aide / contact | FAQ courte + formulaire de support (pré-remplissage `?ref=`) |
 | `GET /legal/:slug` | Document juridique | 6 documents rendus depuis Markdown (mentions légales, CGV, confidentialité, cookies, remboursement, usage acceptable) |

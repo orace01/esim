@@ -30,10 +30,20 @@ function destinationCard(dest) {
   </article>`;
 }
 
-export function homePage({ destinations, searchParams, user }) {
+function destinationsUrl({ q = '', region = '', tri = '' } = {}) {
+  const params = new URLSearchParams();
+  if (q) params.set('q', q);
+  if (region) params.set('region', region);
+  if (tri) params.set('tri', tri);
+  const search = params.toString();
+  return `/destinations${search ? `?${search}` : ''}`;
+}
+
+export function homePage({ destinations, regions = [], searchParams, user }) {
   const { notice, error } = noticeFromQuery(searchParams);
-  const popular = destinations.slice(0, 8);
+  const popular = destinations.slice(0, 12);
   const quick = destinations.slice(0, 5);
+  const total = regions.reduce((sum, r) => sum + Number(r.count || 0), 0) || destinations.length;
   const searchIndex = destinations.map((d) => ({
     slug: d.slug,
     name: d.name_fr,
@@ -78,10 +88,14 @@ export function homePage({ destinations, searchParams, user }) {
         <div class="section-head">
           <div>
             <p class="eyebrow">Destinations</p>
-            <h2 id="titres-populaires">Destinations disponibles</h2>
+            <h2 id="titres-populaires">Destinations populaires</h2>
           </div>
-          <a class="btn btn-ghost" href="/destinations">Toutes les destinations ${ICONS.arrow}</a>
+          <a class="btn btn-ghost" href="/destinations">Toutes les destinations (${total}) ${ICONS.arrow}</a>
         </div>
+        ${regions.length ? `<nav class="filter-chips" aria-label="Parcourir par région">
+          <a class="filter-chip" href="/destinations">Toutes <span>${total}</span></a>
+          ${regions.map((r) => `<a class="filter-chip" href="${escapeHtml(destinationsUrl({ region: r.region }))}">${escapeHtml(r.region)} <span>${Number(r.count)}</span></a>`).join('')}
+        </nav>` : ''}
         <div class="grid-4">
           ${popular.map(destinationCard).join('')}
         </div>
@@ -155,17 +169,29 @@ export function homePage({ destinations, searchParams, user }) {
   </section>`;
 }
 
-export function destinationsPage({ destinations, query, user, searchParams }) {
+export function destinationsPage({ destinations, total = destinations.length, regions = [], region = '', query, sort = '', user, searchParams }) {
   const { notice, error } = noticeFromQuery(searchParams);
+  const count = destinations.length;
+  const summaryParts = [];
+  if (query) summaryParts.push(`pour « ${escapeHtml(query)} »`);
+  if (region) summaryParts.push(`en ${escapeHtml(region)}`);
+  const activeFilters = Boolean(query || region || sort);
   return `
   <section class="page-head">
     <div class="container">
       <p class="eyebrow">Catalogue</p>
       <h1>Destinations eSIM</h1>
-      <p class="lead">Choisissez un pays pour voir les forfaits data disponibles.</p>
-      <form class="search-form" method="get" action="/destinations" role="search">
+      <p class="lead">${Number(total)} destinations disponibles : filtrez par région ou recherchez un pays, puis choisissez votre forfait data.</p>
+      <form class="search-form filters-form destination-filters" method="get" action="/destinations" role="search">
+        ${region ? `<input type="hidden" name="region" value="${escapeHtml(region)}">` : ''}
         <label class="sr-only" for="q">Rechercher une destination</label>
-        <input id="q" name="q" type="search" value="${escapeHtml(query || '')}" placeholder="Rechercher un pays…" maxlength="80">
+        <input id="q" name="q" type="search" value="${escapeHtml(query || '')}" placeholder="Rechercher un pays, une région…" maxlength="80">
+        <label class="sr-only" for="tri">Trier les destinations</label>
+        <select id="tri" name="tri">
+          <option value=""${sort === '' ? ' selected' : ''}>Populaires d’abord</option>
+          <option value="az"${sort === 'az' ? ' selected' : ''}>Nom (A → Z)</option>
+          <option value="prix"${sort === 'prix' ? ' selected' : ''}>Prix croissant</option>
+        </select>
         <button class="btn btn-primary" type="submit">Rechercher</button>
       </form>
       ${alerts({ notice, error })}
@@ -173,8 +199,16 @@ export function destinationsPage({ destinations, query, user, searchParams }) {
   </section>
   <section class="section section-tight">
     <div class="container">
-      ${destinations.length === 0
-        ? `<div class="empty-state"><h2>Aucune destination trouvée</h2><p>Essayez un autre nom de pays ou <a href="/destinations">affichez toutes les destinations</a>.</p></div>`
+      <nav class="filter-chips" aria-label="Filtrer par région">
+        <a class="filter-chip${region ? '' : ' is-active'}" href="${escapeHtml(destinationsUrl({ q: query, tri: sort }))}">Toutes <span>${Number(total)}</span></a>
+        ${regions.map((r) => `<a class="filter-chip${region === r.region ? ' is-active' : ''}" href="${escapeHtml(destinationsUrl({ q: query, region: r.region, tri: sort }))}"${region === r.region ? ' aria-current="true"' : ''}>${escapeHtml(r.region)} <span>${Number(r.count)}</span></a>`).join('')}
+      </nav>
+      <div class="results-bar">
+        <p class="small muted">${count} destination${count > 1 ? 's' : ''}${summaryParts.length ? ` ${summaryParts.join(' ')}` : ''}</p>
+        ${activeFilters ? '<a class="small" href="/destinations">Réinitialiser les filtres</a>' : ''}
+      </div>
+      ${count === 0
+        ? `<div class="empty-state"><h2>Aucune destination trouvée</h2><p>Essayez un autre nom de pays ou une autre région, ou <a href="/destinations">affichez toutes les destinations</a>.</p></div>`
         : `<div class="grid-4">${destinations.map(destinationCard).join('')}</div>`}
     </div>
   </section>`;

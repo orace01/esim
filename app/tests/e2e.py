@@ -137,6 +137,20 @@ db.close();
             page.keyboard.press("Enter")
             page.wait_for_url("**/esim/japon")
             assert page.locator("h1").inner_text().strip() == "eSIM Japon"
+            page.goto(base + "/destinations", wait_until="networkidle")
+            assert page.locator(".destination-card").count() == 196
+            assert "196 destinations" in page.locator(".results-bar").inner_text()
+            page.locator('.filter-chip:has-text("Europe")').click()
+            page.wait_for_url("**region=Europe**")
+            assert page.locator(".destination-card").count() == 50
+            assert page.locator('a[href="/esim/japon"]').count() == 0
+            page.locator('.filter-chip:has-text("Toutes")').click()
+            page.wait_for_url("**/destinations")
+            page.fill("#q", "etats")
+            page.press("#q", "Enter")
+            page.wait_for_url("**q=etats**")
+            assert page.locator(".destination-card").count() == 1
+            assert "États-Unis" in page.locator(".destination-card").first.inner_text()
             page.goto(base + "/", wait_until="networkidle")
 
             page.click('a[href="/esim/portugal"]')
@@ -195,6 +209,15 @@ db.close();
             assert account_page.evaluate("document.documentElement.scrollWidth > window.innerWidth + 1") is False
             account_page.keyboard.press("Escape")
             assert not mobile_panel.is_visible(), "Échap referme les suggestions mobiles"
+
+            # Catalogue complet et filtres par région sur mobile.
+            account_page.goto(base + "/destinations", wait_until="networkidle")
+            assert account_page.locator(".destination-card").count() == 196
+            assert account_page.evaluate("document.documentElement.scrollWidth > window.innerWidth + 1") is False
+            account_page.locator('.filter-chip:has-text("Europe")').click()
+            account_page.wait_for_url("**region=Europe**")
+            assert account_page.locator(".destination-card").count() == 50
+            account_page.goto(base + "/", wait_until="networkidle")
 
             # Menu mobile repliable : fermé par défaut, ouverture, fermeture clavier et navigation.
             nav_toggle = account_page.locator("[data-nav-toggle]")
@@ -283,8 +306,8 @@ db.close();
             admin_page.screenshot(path=str(tmpdir / "admin-order.png"), full_page=True)
 
             admin_page.goto(base + "/admin/catalogue", wait_until="networkidle")
-            assert admin_page.locator(".admin-destination").count() == 12
-            assert admin_page.locator("input[name='prix']").count() == 48
+            assert admin_page.locator(".admin-destination").count() == 196
+            assert admin_page.locator("input[name='prix']").count() == 784
             admin_page.goto(base + "/admin/support", wait_until="networkidle")
             assert admin_page.locator("h1").inner_text().strip() == "Support"
             admin_page.goto(base + "/admin/audit", wait_until="networkidle")

@@ -83,7 +83,7 @@
 
 - **Modèle** : marge unitaire sur vente de forfaits eSIM prépayés (paiement unique).
 - **Devises** : vente en EUR ; coûts fournisseur Airalo en USD convertis par taux `fx_usd_eur_micros` (défaut 0,92 — synthétique, à remplacer par un taux réel).
-- **Offres / prix** : catalogue de démonstration synthétique de 12 destinations × 4 forfaits (1 Go/7 j à 4,90 €, 3 Go/15 j à 9,90 €, 10 Go/30 j à 21,90 €, 20 Go/30 j à 34,90 € avant facteur destination) — **non validés commercialement**, ne pas présenter comme l'offre réelle.
+- **Offres / prix** : catalogue de démonstration synthétique de 196 destinations (pays et territoires, liste alignée sur yesim.app/fr) × 4 forfaits (1 Go/7 j à partir de 4,90 €, 3 Go/15 j, 10 Go/30 j, 20 Go/30 j, facteur destination borné pour les 184 destinations ajoutées) — **non validés commercialement**, ne pas présenter comme l'offre réelle.
 - **Essai** : aucun.
 - **Limites par plan** : aucune (pas d'abonnement) ; quotas d'usage réseau fixés par le fournisseur.
 - **Remboursement / annulation** : politique en brouillon (`legal/remboursement.md`) ; flux technique de remboursement admin codé et testé en `fixture` ; délais et conditions à confirmer.

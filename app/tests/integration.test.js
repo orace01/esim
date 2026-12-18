@@ -66,6 +66,25 @@ test('pages publiques, en-têtes de sécurité et documents juridiques', async (
   assert.match(search.text, /eSIM Japon/);
   assert.doesNotMatch(search.text, /eSIM Portugal/);
 
+  const allDestinations = await client.get('/destinations');
+  assert.equal(allDestinations.status, 200);
+  assert.match(allDestinations.text, /196 destinations disponibles/);
+  assert.match(allDestinations.text, /aria-label="Filtrer par région"/);
+  assert.match(allDestinations.text, /href="\/destinations\?region=Europe"/);
+  const europe = await client.get('/destinations?region=Europe');
+  assert.equal(europe.status, 200);
+  assert.match(europe.text, /50 destinations en Europe/);
+  assert.match(europe.text, /eSIM Portugal/);
+  assert.doesNotMatch(europe.text, /href="\/esim\/japon"/);
+  const accentSearch = await client.get('/destinations?q=etats');
+  assert.equal(accentSearch.status, 200);
+  assert.match(accentSearch.text, /eSIM États-Unis/);
+  assert.doesNotMatch(accentSearch.text, /eSIM Portugal/);
+  const allemagne = await client.get('/esim/allemagne');
+  assert.equal(allemagne.status, 200);
+  assert.match(allemagne.text, /eSIM Allemagne/);
+  assert.match(allemagne.text, /Choisir cette offre/);
+
   const xss = await client.get(`/destinations?q=${encodeURIComponent('<script>alert(1)</script>')}`);
   assert.equal(xss.status, 200);
   assert.ok(!xss.text.includes('<script>alert(1)</script>'));

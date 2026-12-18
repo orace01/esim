@@ -3,28 +3,48 @@ import { randomToken, sha256Hex } from '../lib/crypto.js';
 import { EMAIL_RE, normalizeEmail } from './auth.js';
 import { TERMS_VERSION } from '../config.js';
 
-export function listDestinations(db, { includeInactive = false } = {}) {
-  const where = includeInactive ? '' : 'WHERE d.is_active = 1';
+export const DESTINATION_REGION_ORDER = [
+  'Europe', 'Asie', 'Afrique', 'Moyen-Orient', 'Amérique du Nord', 'Amérique du Sud', 'Caraïbes', 'Océanie',
+];
+
+function foldSearch(value) {
+  return String(value ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+}
+
+export function listDestinations(db, { includeInactive = false, region = '' } = {}) {
+  const clauses = [];
+  const params = [];
+  if (!includeInactive) clauses.push('d.is_active = 1');
+  if (region) { clauses.push('d.region = ?'); params.push(String(region)); }
+  const where = clauses.length ? `WHERE ${clauses.join(' AND ')}` : '';
   return db.prepare(`
     SELECT d.*,
       (SELECT MIN(p.sale_price_cents) FROM packages p WHERE p.destination_id = d.id AND p.is_active = 1) AS from_price_cents,
       (SELECT COUNT(*) FROM packages p WHERE p.destination_id = d.id AND p.is_active = 1) AS package_count
     FROM destinations d ${where}
     ORDER BY d.is_popular DESC, d.name_fr ASC
-  `).all();
+  `).all(...params);
 }
 
-export function searchDestinations(db, query) {
-  const q = `%${String(query || '').trim().toLowerCase().slice(0, 80)}%`;
-  if (!query || !String(query).trim()) return listDestinations(db);
-  return db.prepare(`
-    SELECT d.*,
-      (SELECT MIN(p.sale_price_cents) FROM packages p WHERE p.destination_id = d.id AND p.is_active = 1) AS from_price_cents,
-      (SELECT COUNT(*) FROM packages p WHERE p.destination_id = d.id AND p.is_active = 1) AS package_count
-    FROM destinations d
-    WHERE d.is_active = 1 AND (LOWER(d.name_fr) LIKE ? OR LOWER(d.name_en) LIKE ? OR LOWER(d.slug) LIKE ? OR LOWER(COALESCE(d.country_code,'')) LIKE ?)
-    ORDER BY d.is_popular DESC, d.name_fr ASC
-  `).all(q, q, q, q);
+export function listDestinationRegions(db) {
+  const rows = db.prepare(`
+    SELECT region, COUNT(*) AS count FROM destinations
+    WHERE is_active = 1 AND region IS NOT NULL AND region <> ''
+    GROUP BY region
+  `).all();
+  const order = new Map(DESTINATION_REGION_ORDER.map((region, index) => [region, index]));
+  return rows.sort((a, b) => {
+    const diff = (order.get(a.region) ?? 99) - (order.get(b.region) ?? 99);
+    return diff || a.region.localeCompare(b.region, 'fr');
+  });
+}
+
+export function searchDestinations(db, query, { region = '' } = {}) {
+  const rows = listDestinations(db, region ? { region } : {});
+  const needle = foldSearch(query).trim().slice(0, 80);
+  if (!needle) return rows;
+  return rows.filter((d) => [d.name_fr, d.name_en, d.slug, d.country_code, d.region]
+    .some((value) => foldSearch(value).includes(needle)));
 }
 
 export function getDestinationBySlug(db, slug, { includeInactive = false } = {}) {

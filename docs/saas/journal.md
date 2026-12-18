@@ -205,3 +205,23 @@ Tenir ce journal à jour pour permettre la reprise après interruption. Chaque e
 - **Vérifié** : `npm test` 18 pass / 0 fail ; `E2E_SCREENSHOTS=1 python3 tests/e2e.py` → **E2E OK** ; contrôle Playwright local 1440/390/320 px (suggestions visibles, encadré dans l'écran, aucun débordement horizontal, aucune erreur JS, navigation vers la fiche destination).
 - **Limites** : la recherche s'appuie sur le catalogue actuellement en base (démo) ; pas de recherche par ville ni de filtres par région dans les suggestions ; pas d'audit lecteur d'écran outillé.
 - **Statut** : fonctionnalité ajoutée localement, prête à déployer en démo Vercel ; production toujours bloquée par les mêmes points (identité légale, comptes Stripe/Airalo, persistance).
+
+---
+
+## 2026-12-18 — Catalogue complet (196 destinations) et filtres par région
+
+- **Demande propriétaire** : reprendre les mêmes pays que `https://yesim.app/fr/` avec les filtres et tout.
+- **Analyse de la référence** : la page d'accueil yesim expose 196 liens pays uniques (pays et territoires, dont entrées spéciales type Chypre du Nord, Antilles néerlandaises, Kosovo) et des onglets Pays / Régions / Mondiaux / Villes ; aucun logo, texte, visuel ni actif tiers n'a été repris. Les prix et forfaits ne sont pas repris : offres de démonstration synthétiques.
+- **Fait** :
+  - `app/scripts/demo-countries.js` (nouveau) : 196 destinations (slug, noms FR/EN, code pays, région, populaire, résumé). Couverture alignée sur les 196 liens pays uniques de yesim.app/fr constatés le 2026-12-18 ; les 12 destinations existantes conservent slugs, résumés, SKU et prix ; 184 ajoutées avec résumé générique et slugs français. Régions : Europe 50, Asie 32, Afrique 41, Moyen-Orient 12, Amérique du Nord 12, Amérique du Sud 13, Caraïbes 27, Océanie 9. 12 destinations populaires (10 existantes + Allemagne, Égypte).
+  - `app/scripts/seed-demo.js` : importe `DEMO_DESTINATIONS`, génère 4 offres par destination (784 paquets `demo-<slug>-<clé>`), facteur de prix borné (1,00–1,22) pour les nouvelles destinations ; les 12 premières gardent leur facteur et leurs prix d'origine (Portugal 4,90 €).
+  - `app/src/services/orders.js` : `listDestinations` accepte un filtre `region` ; recherche `searchDestinations` insensible aux accents sur nom FR/EN, slug, code pays et région ; nouveau `listDestinationRegions` (compteurs par région, ordre fixe) ; `DESTINATION_REGION_ORDER`.
+  - `app/src/app.js` : route `/destinations` enrichie (`q`, `region` validée, `tri=az|prix`, total) ; l'accueil reçoit les régions.
+  - `app/src/web/views/public.js` : accueil avec 12 destinations populaires, puces de région vers `/destinations?region=…` et compteur total ; page `/destinations` avec formulaire (recherche + tri), puces de région actives avec compteurs, barre de résultats, réinitialisation, état vide et métadonnées mises à jour.
+  - `app/public/styles.css` : styles des puces de filtre, barre de résultats, formulaire de filtres ; adaptation mobile (puces en défilement horizontal, champs pleine largeur).
+  - `app/public/app.js` : suggestions du hero plafonnées à 12 résultats (lien « Voir toutes les destinations » vers la recherche complète).
+  - Tests : `app/tests/integration.test.js` (196 destinations, filtre Europe 50, recherche « etats » → États-Unis, fiche Allemagne) ; `app/tests/e2e.py` (catalogue 196 et filtres desktop + mobile, admin 196 destinations / 784 prix).
+  - Documentation : `docs/saas/architecture.md`, `docs/saas/deploiement-vercel.md`, `docs/saas/project-brief.md`, `docs/saas/ux-ui.md`, `README.md`.
+- **Vérifié** : `npm test` 18 pass / 0 fail ; `E2E_SCREENSHOTS=1 python3 tests/e2e.py` → **E2E OK** ; contrôle local Playwright 1440 et 390 px (catalogue 196 cartes, Europe 50, Asie 32, tri A→Z, recherche accentuée, région inconnue ignorée, aucun débordement horizontal, aucune erreur JS) ; seed complet 196 destinations / 784 paquets en ~0,15 s ; page `/destinations` ~165 Ko et ~30 ms en local.
+- **Limites** : offres et prix toujours synthétiques et marqués démo ; les 196 entrées incluent des territoires et entrées spéciales ; les catégories « Régions », « Mondiaux » et « Villes » de yesim ne sont pas reprises comme produits (seuls les pays et le filtrage par région sont couverts) ; production réelle toujours bloquée (identité légale, comptes Stripe/Airalo, persistance) ; placeholders juridiques inchangés.
+- **Statut** : catalogue et filtres prêts à déployer en démo Vercel.

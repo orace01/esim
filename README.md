@@ -18,7 +18,7 @@ Boutique eSIM de voyage (MVP) : application Node.js 24 ESM en rendu serveur (SSR
 cd app
 cp .env.example .env.local   # puis renseigner APP_ENCRYPTION_KEY (32 octets base64)
 npm ci
-npm run seed:demo            # catalogue de démonstration (12 destinations, 48 offres)
+npm run seed:demo            # catalogue de démonstration (196 destinations, 784 offres)
 npm start                    # http://localhost:3000
 ```
 

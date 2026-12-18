@@ -101,7 +101,7 @@
         empty.textContent = 'Aucune destination pour « ' + query + ' ». Essayez un pays ou une région.';
         searchPanel.appendChild(empty);
       } else {
-        matches.forEach(function (entry, index) {
+        matches.slice(0, 12).forEach(function (entry, index) {
           var dest = entry.dest;
           var link = document.createElement('a');
           link.className = 'suggestion-item';

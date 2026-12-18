@@ -1,20 +1,8 @@
 import { newId, nowIso, openDb, tx, getSetting, setSetting } from '../src/db.js';
 import { loadConfig, loadEnvFiles, validateRuntimeConfig } from '../src/config.js';
+import { DEMO_DESTINATIONS } from './demo-countries.js';
 
-export const DEMO_DESTINATIONS = [
-  { slug: 'portugal', name_fr: 'Portugal', name_en: 'Portugal', country_code: 'PT', region: 'Europe', popular: 1, summary_fr: 'Un forfait data pour Lisbonne, Porto et tout le Portugal, sans carte SIM physique.' },
-  { slug: 'japon', name_fr: 'Japon', name_en: 'Japan', country_code: 'JP', region: 'Asie', popular: 1, summary_fr: 'Restez connecté à Tokyo, Kyoto ou Osaka dès l’atterrissage.' },
-  { slug: 'italie', name_fr: 'Italie', name_en: 'Italy', country_code: 'IT', region: 'Europe', popular: 1, summary_fr: 'Data mobile pour Rome, Milan, Florence et le reste de la péninsule.' },
-  { slug: 'espagne', name_fr: 'Espagne', name_en: 'Spain', country_code: 'ES', region: 'Europe', popular: 1, summary_fr: 'Un forfait data pour Madrid, Barcelone, Séville et les îles.' },
-  { slug: 'grece', name_fr: 'Grèce', name_en: 'Greece', country_code: 'GR', region: 'Europe', popular: 1, summary_fr: 'Data mobile pour Athènes, les Cyclades et le continent.' },
-  { slug: 'thailande', name_fr: 'Thaïlande', name_en: 'Thailand', country_code: 'TH', region: 'Asie', popular: 1, summary_fr: 'Un forfait data pour Bangkok, Chiang Mai et les îles.' },
-  { slug: 'maroc', name_fr: 'Maroc', name_en: 'Morocco', country_code: 'MA', region: 'Afrique', popular: 1, summary_fr: 'Data mobile pour Marrakech, Casablanca, Fès et le désert.' },
-  { slug: 'canada', name_fr: 'Canada', name_en: 'Canada', country_code: 'CA', region: 'Amérique du Nord', popular: 1, summary_fr: 'Un forfait data pour Montréal, Toronto, Vancouver et au-delà.' },
-  { slug: 'etats-unis', name_fr: 'États-Unis', name_en: 'United States', country_code: 'US', region: 'Amérique du Nord', popular: 1, summary_fr: 'Data mobile pour New York, la Californie, la Louisiane et les parcs nationaux.' },
-  { slug: 'turquie', name_fr: 'Turquie', name_en: 'Turkey', country_code: 'TR', region: 'Europe / Asie', popular: 1, summary_fr: 'Un forfait data pour Istanbul, la Cappadoce et la côte égéenne.' },
-  { slug: 'france', name_fr: 'France', name_en: 'France', country_code: 'FR', region: 'Europe', popular: 0, summary_fr: 'Une connexion data pour Paris, Lyon, Marseille et les régions.' },
-  { slug: 'emirats-arabes-unis', name_fr: 'Émirats arabes unis', name_en: 'United Arab Emirates', country_code: 'AE', region: 'Moyen-Orient', popular: 0, summary_fr: 'Data mobile pour Dubaï, Abu Dhabi et Sharjah.' },
-];
+export { DEMO_DESTINATIONS };
 
 export const DEMO_PACKAGE_BLUEPRINTS = [
   { key: '1go-7j', data_mb: 1024, is_unlimited: 0, validity_days: 7, sale_cents: 490, cost_cents: 210, retail_usd_cents: 400 },
@@ -48,7 +36,7 @@ export function seedDemo(db) {
         `Travel data plan for ${dest.name_en}.`, 'Couverture et réseaux locaux indicatifs — à vérifier avec le fournisseur avant la mise en vente réelle.',
         dest.popular, now, now,
       );
-      const factor = 1 + index * 0.02;
+      const factor = index < 12 ? 1 + index * 0.02 : 1 + ((index - 12) % 12) * 0.02;
       for (const bp of DEMO_PACKAGE_BLUEPRINTS) {
         const minSale = Math.round(bp.retail_usd_cents * fx);
         const sale = Math.max(Math.round(bp.sale_cents * factor), minSale + 30);

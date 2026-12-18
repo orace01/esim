@@ -8,7 +8,7 @@ import { randomToken, sha256Hex, timingSafeEqualStr } from './lib/crypto.js';
 import { logger } from './lib/logger.js';
 import { renderMarkdown } from './lib/markdown.js';
 import { createUser, authenticate, createSession, destroySession, getSessionUser, isStaff, isAdmin, EMAIL_RE, normalizeEmail } from './services/auth.js';
-import { listDestinations, searchDestinations, getDestinationBySlug, listPackagesForDestination, getPackageBySku, createOrder, getOrderById, findOrderByAccessToken, listUserOrders, listOrdersForAdmin, getOrderPayments, getOrderEsim, getOrderJob, getOrderAudit, listPaymentEventsForOrder } from './services/orders.js';
+import { listDestinations, searchDestinations, listDestinationRegions, getDestinationBySlug, listPackagesForDestination, getPackageBySku, createOrder, getOrderById, findOrderByAccessToken, listUserOrders, listOrdersForAdmin, getOrderPayments, getOrderEsim, getOrderJob, getOrderAudit, listPaymentEventsForOrder } from './services/orders.js';
 import { initiatePayment, settlePayment, markPaymentFailed, confirmFixturePayment, refundOrder } from './services/payments.js';
 import { attemptProvisioning, readDelivery } from './services/provisioning.js';
 import { createSupportTicket, listTickets, updateTicket } from './services/support.js';
@@ -406,7 +406,7 @@ export function createApp({ config, db, supplier, paymentProvider, logger: log =
       h.render({
         title: 'eSIM de voyage et forfaits data internationaux',
         description: 'TrekSIM : forfaits eSIM data pour vos voyages. Choisissez une destination, payez en ligne et recevez votre QR code d’installation.',
-        content: homePage({ destinations: listDestinations(db), searchParams: query, user: ctx.user }),
+        content: homePage({ destinations: listDestinations(db), regions: listDestinationRegions(db), searchParams: query, user: ctx.user }),
       });
       return;
     }
@@ -414,10 +414,24 @@ export function createApp({ config, db, supplier, paymentProvider, logger: log =
     // ---------- Destinations ----------
     if (method === 'GET' && pathname === '/destinations') {
       const q = String(query.get('q') || '').trim().slice(0, 80);
+      const regions = listDestinationRegions(db);
+      const requestedRegion = String(query.get('region') || '').trim().slice(0, 60);
+      const region = regions.some((r) => r.region === requestedRegion) ? requestedRegion : '';
+      const sort = ['az', 'prix'].includes(query.get('tri')) ? query.get('tri') : '';
+      let destinations = searchDestinations(db, q, { region });
+      if (sort === 'az') {
+        destinations = [...destinations].sort((a, b) => a.name_fr.localeCompare(b.name_fr, 'fr'));
+      } else if (sort === 'prix') {
+        destinations = [...destinations].sort((a, b) => {
+          const diff = (a.from_price_cents ?? Number.MAX_SAFE_INTEGER) - (b.from_price_cents ?? Number.MAX_SAFE_INTEGER);
+          return diff || a.name_fr.localeCompare(b.name_fr, 'fr');
+        });
+      }
+      const total = regions.reduce((sum, r) => sum + Number(r.count || 0), 0);
       h.render({
-        title: q ? `Destinations eSIM — recherche « ${q} »` : 'Destinations eSIM',
-        description: 'Trouvez votre forfait eSIM data par destination : Europe, Asie, Afrique, Amérique du Nord.',
-        content: destinationsPage({ destinations: q ? searchDestinations(db, q) : listDestinations(db), query: q, user: ctx.user, searchParams: query }),
+        title: q ? `Destinations eSIM — recherche « ${q} »` : region ? `Destinations eSIM — ${region}` : 'Destinations eSIM',
+        description: 'Trouvez votre forfait eSIM data parmi nos destinations : Europe, Asie, Afrique, Moyen-Orient, Amériques, Caraïbes et Océanie.',
+        content: destinationsPage({ destinations, total, regions, region, query: q, sort, user: ctx.user, searchParams: query }),
       });
       return;
     }

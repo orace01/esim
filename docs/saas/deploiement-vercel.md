@@ -40,7 +40,7 @@ Valeurs stockées comme secrets Vercel, jamais dans le dépôt :
 
 - `GET /healthz` → `200` `{"ok":true,"service":"treksim"}`.
 - `/`, `/static/styles.css`, `/static/app.js`, `/destinations`, `/destinations?q=Japon`, `/esim/portugal`, `/legal/cgv`, `/legal/mentions-legales`, `/robots.txt`, `/contact`, `/connexion`, `/inscription` → `200`.
-- Bandeau « Catalogue de démonstration » affiché ; 12 destinations, offres et prix de démo visibles ; `/legal/*` affiche bien « Version de travail » et les placeholders.
+- Bandeau « Catalogue de démonstration » affiché ; 196 destinations, offres et prix de démo visibles ; `/legal/*` affiche bien « Version de travail » et les placeholders.
 - Parcours invité complet testé en HTTP réel : commande `demo-portugal-1go-7j` (4,90 €) → page de paiement de démonstration → confirmation → page de suivi avec QR code et LPA simulé, réponse `noindex`.
 - Inscription, compte connecté, déconnexion/reconnexion testés : cookies session/CSRF `Secure` + `HttpOnly`, pages accessibles.
 - `/admin` non connecté redirige vers `/connexion?next=%2Fadmin` ; `/api/orders/invalide/status` → `404` JSON ; webhook Stripe en mode fixture → `404`.
