@@ -1,0 +1,92 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+export const APP_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+export const TERMS_VERSION = '2026-12-18';
+export const COOKIE_SESSION = 'treksim_session';
+export const COOKIE_CSRF = 'treksim_csrf';
+
+export function loadEnvFiles(root = APP_ROOT) {
+  for (const name of ['.env.local', '.env']) {
+    const file = path.join(root, name);
+    if (!fs.existsSync(file)) continue;
+    const lines = fs.readFileSync(file, 'utf8').split(/\r?\n/);
+    for (const line of lines) {
+      const trimmed = line.trim();
+      if (!trimmed || trimmed.startsWith('#')) continue;
+      const eq = trimmed.indexOf('=');
+      if (eq <= 0) continue;
+      const key = trimmed.slice(0, eq).trim();
+      let value = trimmed.slice(eq + 1).trim();
+      if ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'"))) {
+        value = value.slice(1, -1);
+      }
+      if (process.env[key] === undefined) process.env[key] = value;
+    }
+  }
+}
+
+export function loadConfig(env = process.env) {
+  const appEnv = env.APP_ENV || 'development';
+  const production = appEnv === 'production';
+  const port = Number.parseInt(env.PORT || '3000', 10);
+  const config = {
+    appEnv,
+    production,
+    port: Number.isFinite(port) ? port : 3000,
+    appUrl: (env.APP_URL || `http://localhost:${port}`).replace(/\/$/, ''),
+    databasePath: path.resolve(APP_ROOT, env.DATABASE_PATH || 'data/treksim.sqlite'),
+    encryptionKey: env.APP_ENCRYPTION_KEY || '',
+    paymentProvider: env.PAYMENT_PROVIDER || 'fixture',
+    supplierProvider: env.SUPPLIER_PROVIDER || 'fixture',
+    allowFixturePayments: env.ALLOW_FIXTURE_PAYMENTS === '1',
+    trustProxy: env.TRUST_PROXY === '1',
+    sessionTtlDays: Number.parseInt(env.SESSION_TTL_DAYS || '30', 10),
+    stripeSecretKey: env.STRIPE_SECRET_KEY || '',
+    stripeWebhookSecret: env.STRIPE_WEBHOOK_SECRET || '',
+    airaloClientId: env.AIRALO_CLIENT_ID || '',
+    airaloClientSecret: env.AIRALO_CLIENT_SECRET || '',
+    airaloBaseUrl: (env.AIRALO_BASE_URL || 'https://partners-api.airalo.com').replace(/\/$/, ''),
+    airaloBrandSettingsName: env.AIRALO_BRAND_SETTINGS_NAME || '',
+    airaloLanguage: env.AIRALO_LANGUAGE || 'fr',
+    supportEmail: env.SUPPORT_EMAIL || '',
+    legalContactEmail: env.LEGAL_CONTACT_EMAIL || '',
+  };
+  return config;
+}
+
+export function validateRuntimeConfig(config) {
+  const errors = [];
+  if (!config.encryptionKey || Buffer.from(config.encryptionKey, 'base64').length !== 32) {
+    errors.push('APP_ENCRYPTION_KEY doit être une clé base64 de 32 octets.');
+  }
+  if (config.production) {
+    if (!config.appUrl.startsWith('https://')) errors.push('APP_URL doit être en HTTPS en production.');
+    if (config.paymentProvider === 'fixture') errors.push('PAYMENT_PROVIDER=fixture est interdit en production.');
+    if (config.supplierProvider === 'fixture') errors.push('SUPPLIER_PROVIDER=fixture est interdit en production.');
+    if (config.allowFixturePayments) errors.push('ALLOW_FIXTURE_PAYMENTS doit être désactivé en production.');
+  }
+  if (config.paymentProvider === 'fixture') {
+    if (!config.allowFixturePayments) errors.push('Le paiement de démonstration exige ALLOW_FIXTURE_PAYMENTS=1 hors production.');
+  } else if (config.paymentProvider === 'stripe') {
+    if (!config.stripeSecretKey || !config.stripeWebhookSecret) {
+      errors.push('Stripe sélectionné mais STRIPE_SECRET_KEY ou STRIPE_WEBHOOK_SECRET manquant.');
+    }
+  } else if (config.paymentProvider === 'mepaye') {
+    errors.push('Mepaye production non configuré : documentation officielle développeur et compte marchand requis.');
+  } else {
+    errors.push(`Fournisseur de paiement inconnu : ${config.paymentProvider}`);
+  }
+  if (config.supplierProvider === 'fixture') {
+    if (config.production) errors.push('Fournisseur eSIM de démonstration interdit en production.');
+  } else if (config.supplierProvider === 'airalo') {
+    if (!config.airaloClientId || !config.airaloClientSecret) {
+      errors.push('Airalo sélectionné mais AIRALO_CLIENT_ID ou AIRALO_CLIENT_SECRET manquant.');
+    }
+  } else {
+    errors.push(`Fournisseur eSIM inconnu : ${config.supplierProvider}`);
+  }
+  if (!Number.isInteger(config.port) || config.port < 1 || config.port > 65535) errors.push('PORT invalide.');
+  return errors;
+}

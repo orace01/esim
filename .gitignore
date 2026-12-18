@@ -1,0 +1,37 @@
+# Secrets et configuration locale — ne jamais committer
+.env
+.env.*
+!.env.example
+app/.env
+app/.env.*
+!app/.env.example
+
+# Dépendances
+node_modules/
+
+# Bases SQLite locales et données d'exécution
+app/data/
+data/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.db
+
+# Journaux et artefacts de test / build
+*.log
+test-results/
+playwright-report/
+__pycache__/
+**/__pycache__/
+.pytest_cache/
+.vercel/
+
+# Clés et certificats locaux
+*.pem
+*.key
+
+# Divers système et éditeurs
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

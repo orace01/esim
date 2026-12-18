@@ -1,0 +1,186 @@
+import { newId, nowIso, tx } from '../db.js';
+import { randomToken, sha256Hex } from '../lib/crypto.js';
+import { EMAIL_RE, normalizeEmail } from './auth.js';
+import { TERMS_VERSION } from '../config.js';
+
+export function listDestinations(db, { includeInactive = false } = {}) {
+  const where = includeInactive ? '' : 'WHERE d.is_active = 1';
+  return db.prepare(`
+    SELECT d.*,
+      (SELECT MIN(p.sale_price_cents) FROM packages p WHERE p.destination_id = d.id AND p.is_active = 1) AS from_price_cents,
+      (SELECT COUNT(*) FROM packages p WHERE p.destination_id = d.id AND p.is_active = 1) AS package_count
+    FROM destinations d ${where}
+    ORDER BY d.is_popular DESC, d.name_fr ASC
+  `).all();
+}
+
+export function searchDestinations(db, query) {
+  const q = `%${String(query || '').trim().toLowerCase().slice(0, 80)}%`;
+  if (!query || !String(query).trim()) return listDestinations(db);
+  return db.prepare(`
+    SELECT d.*,
+      (SELECT MIN(p.sale_price_cents) FROM packages p WHERE p.destination_id = d.id AND p.is_active = 1) AS from_price_cents,
+      (SELECT COUNT(*) FROM packages p WHERE p.destination_id = d.id AND p.is_active = 1) AS package_count
+    FROM destinations d
+    WHERE d.is_active = 1 AND (LOWER(d.name_fr) LIKE ? OR LOWER(d.name_en) LIKE ? OR LOWER(d.slug) LIKE ? OR LOWER(COALESCE(d.country_code,'')) LIKE ?)
+    ORDER BY d.is_popular DESC, d.name_fr ASC
+  `).all(q, q, q, q);
+}
+
+export function getDestinationBySlug(db, slug, { includeInactive = false } = {}) {
+  return db.prepare(`
+    SELECT * FROM destinations WHERE slug = ? ${includeInactive ? '' : 'AND is_active = 1'}
+  `).get(String(slug || ''));
+}
+
+export function listPackagesForDestination(db, destinationId, { includeInactive = false } = {}) {
+  return db.prepare(`
+    SELECT * FROM packages
+    WHERE destination_id = ? ${includeInactive ? '' : 'AND is_active = 1'}
+    ORDER BY is_unlimited ASC, COALESCE(data_mb, 999999999) ASC, validity_days ASC, sale_price_cents ASC
+  `).all(destinationId);
+}
+
+export function getPackageBySku(db, sku, { includeInactive = false } = {}) {
+  const row = db.prepare(`
+    SELECT p.*, d.slug AS destination_slug, d.name_fr AS destination_name, d.is_active AS destination_active
+    FROM packages p JOIN destinations d ON d.id = p.destination_id
+    WHERE p.sku = ? ${includeInactive ? '' : 'AND p.is_active = 1 AND d.is_active = 1'}
+  `).get(String(sku || ''));
+  return row || null;
+}
+
+export function formatDataLabel(pkg) {
+  if (pkg.is_unlimited) return 'Illimité';
+  const mb = Number(pkg.data_mb || 0);
+  if (mb >= 1024 && mb % 1024 === 0) return `${mb / 1024} Go`;
+  if (mb >= 1024) return `${(mb / 1024).toFixed(1).replace('.', ',')} Go`;
+  return `${mb} Mo`;
+}
+
+function makeReference(db) {
+  const date = new Date().toISOString().slice(2, 10).replace(/-/g, '');
+  for (let i = 0; i < 8; i += 1) {
+    const rand = randomToken(4).replace(/[^a-zA-Z0-9]/g, '').slice(0, 6).toUpperCase().padEnd(6, 'X');
+    const ref = `TRK-${date}-${rand}`;
+    if (!db.prepare('SELECT 1 FROM orders WHERE reference = ?').get(ref)) return ref;
+  }
+  throw new Error('Impossible de générer une référence de commande');
+}
+
+export function createOrder(db, config, { sku, email, userId = null }) {
+  const normalizedEmail = normalizeEmail(email);
+  if (!EMAIL_RE.test(normalizedEmail) || normalizedEmail.length > 254) {
+    throw Object.assign(new Error('Merci de saisir une adresse e-mail valide.'), { code: 'INVALID_EMAIL' });
+  }
+  const pkg = getPackageBySku(db, sku);
+  if (!pkg) throw Object.assign(new Error('Cette offre n’est plus disponible.'), { code: 'PACKAGE_UNAVAILABLE' });
+
+  const id = newId();
+  const reference = makeReference(db);
+  const rawToken = randomToken(32);
+  const now = nowIso();
+  const paymentId = newId();
+
+  const order = tx(db, () => {
+    db.prepare(`
+      INSERT INTO orders (
+        id, reference, access_token_hash, user_id, email, status, currency, total_cents,
+        package_id, package_sku, package_label, destination_slug, destination_name,
+        data_label, validity_days, unit_cost_eur_cents, is_demo, payment_provider,
+        terms_version, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, 'pending_payment', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(
+      id, reference, sha256Hex(rawToken), userId, normalizedEmail, pkg.sale_currency, pkg.sale_price_cents,
+      pkg.id, pkg.sku, pkg.label, pkg.destination_slug, pkg.destination_name,
+      formatDataLabel(pkg), pkg.validity_days, pkg.unit_cost_eur_cents, pkg.is_demo ? 1 : 0,
+      config.paymentProvider, TERMS_VERSION, now, now,
+    );
+    db.prepare(`
+      INSERT INTO payments (id, order_id, provider, status, amount_cents, currency, created_at, updated_at)
+      VALUES (?, ?, ?, 'created', ?, ?, ?, ?)
+    `).run(paymentId, id, config.paymentProvider, pkg.sale_price_cents, pkg.sale_currency, now, now);
+    db.prepare(`
+      INSERT INTO audit_logs (actor_user_id, actor_role, action, entity_type, entity_id, metadata_json, created_at)
+      VALUES (?, ?, 'order.created', 'order', ?, ?, ?)
+    `).run(userId, userId ? 'member' : 'visitor', id, JSON.stringify({ reference, sku: pkg.sku, total_cents: pkg.sale_price_cents, currency: pkg.sale_currency }), now);
+    return getOrderById(db, id);
+  });
+
+  return { order, rawToken, paymentId };
+}
+
+export function getOrderById(db, id) {
+  return db.prepare(`
+    SELECT o.*, u.email AS user_email
+    FROM orders o LEFT JOIN users u ON u.id = o.user_id
+    WHERE o.id = ?
+  `).get(id) || null;
+}
+
+export function findOrderByAccessToken(db, rawToken) {
+  if (!rawToken || String(rawToken).length < 20) return null;
+  return db.prepare(`
+    SELECT o.*, u.email AS user_email
+    FROM orders o LEFT JOIN users u ON u.id = o.user_id
+    WHERE o.access_token_hash = ?
+  `).get(sha256Hex(String(rawToken))) || null;
+}
+
+export function listUserOrders(db, userId) {
+  return db.prepare(`
+    SELECT * FROM orders WHERE user_id = ? ORDER BY created_at DESC LIMIT 100
+  `).all(userId);
+}
+
+export function listOrdersForAdmin(db, { status = '', q = '', limit = 50 } = {}) {
+  const clauses = [];
+  const params = [];
+  if (status) { clauses.push('o.status = ?'); params.push(status); }
+  if (q) {
+    clauses.push('(LOWER(o.reference) LIKE ? OR LOWER(o.email) LIKE ?)');
+    const like = `%${String(q).toLowerCase().slice(0, 100)}%`;
+    params.push(like, like);
+  }
+  const where = clauses.length ? `WHERE ${clauses.join(' AND ')}` : '';
+  params.push(Math.min(Math.max(Number(limit) || 50, 1), 200));
+  return db.prepare(`
+    SELECT o.* FROM orders o ${where} ORDER BY o.created_at DESC LIMIT ?
+  `).all(...params);
+}
+
+export function getOrderPayments(db, orderId) {
+  return db.prepare('SELECT * FROM payments WHERE order_id = ? ORDER BY created_at DESC').all(orderId);
+}
+
+export function getOrderEsim(db, orderId) {
+  return db.prepare('SELECT * FROM esims WHERE order_id = ?').get(orderId) || null;
+}
+
+export function getOrderJob(db, orderId) {
+  return db.prepare('SELECT * FROM jobs WHERE order_id = ?').get(orderId) || null;
+}
+
+export function getOrderAudit(db, orderId) {
+  return db.prepare(`
+    SELECT * FROM audit_logs WHERE entity_type = 'order' AND entity_id = ? ORDER BY id DESC LIMIT 100
+  `).all(orderId);
+}
+
+export function listPaymentEventsForOrder(db, orderId) {
+  return db.prepare('SELECT * FROM payment_events WHERE order_id = ? ORDER BY created_at DESC LIMIT 50').all(orderId);
+}
+
+export function orderStatusLabel(status) {
+  const labels = {
+    pending_payment: 'En attente de paiement',
+    paid: 'Paiement confirmé, préparation en cours',
+    provisioning: 'Préparation de l’eSIM',
+    provisioned: 'eSIM prête',
+    provision_failed: 'Paiement confirmé, livraison à reprendre',
+    refund_pending: 'Remboursement en cours',
+    refunded: 'Remboursée',
+    cancelled: 'Annulée',
+  };
+  return labels[status] || status;
+}

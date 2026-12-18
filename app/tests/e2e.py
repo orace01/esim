@@ -1,0 +1,248 @@
+#!/usr/bin/env python3
+"""Parcours critique E2E TrekSIM (serveur local, fixtures, aucun débit réel).
+
+Lance un serveur Node sur un port libre avec une base SQLite temporaire,
+puis pilote Chromium via Playwright. Aucune donnée réelle, aucun secret affiché.
+"""
+import base64
+import os
+import secrets
+import shutil
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+from playwright.sync_api import sync_playwright
+
+APP_DIR = Path(__file__).resolve().parent.parent
+
+
+def free_port() -> int:
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+def wait_healthz(base: str, proc: subprocess.Popen, timeout: float = 15.0) -> None:
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        if proc.poll() is not None:
+            raise RuntimeError("Le serveur s'est arrêté avant d'être prêt.")
+        try:
+            with urllib.request.urlopen(f"{base}/healthz", timeout=1) as response:
+                if response.status == 200:
+                    return
+        except (urllib.error.URLError, TimeoutError):
+            time.sleep(0.15)
+    raise RuntimeError("Le serveur n'a pas répondu sur /healthz.")
+
+
+def run_node(args, env, timeout=30):
+    result = subprocess.run(
+        ["node", *args], cwd=APP_DIR, env=env, capture_output=True, text=True, timeout=timeout
+    )
+    if result.returncode != 0:
+        raise RuntimeError(f"Échec node {' '.join(args)} : {result.stderr.strip()[:400]}")
+    return result.stdout
+
+
+def main() -> int:
+    tmpdir = Path(tempfile.mkdtemp(prefix="treksim-e2e-"))
+    db_path = tmpdir / "e2e.sqlite"
+    port = free_port()
+    base = f"http://127.0.0.1:{port}"
+    admin_email = "admin-e2e@example.test"
+    admin_password = "Admin-E2E-" + secrets.token_urlsafe(18)
+    member_email = "voyageur-e2e@example.test"
+    member_password = "Membre-E2E-" + secrets.token_urlsafe(18)
+
+    env = os.environ.copy()
+    env.update({
+        "APP_ENV": "development",
+        "PORT": str(port),
+        "APP_URL": base,
+        "DATABASE_PATH": str(db_path),
+        "APP_ENCRYPTION_KEY": base64.b64encode(secrets.token_bytes(32)).decode(),
+        "PAYMENT_PROVIDER": "fixture",
+        "ALLOW_FIXTURE_PAYMENTS": "1",
+        "SUPPLIER_PROVIDER": "fixture",
+        "TRUST_PROXY": "0",
+    })
+
+    seed_env = env.copy()
+    seed_env["ADMIN_EMAIL"] = admin_email
+    seed_env["ADMIN_PASSWORD"] = admin_password
+    run_node(["--input-type=module", "-e", """
+import { openDb } from './src/db.js';
+import { seedDemo } from './scripts/seed-demo.js';
+import { createUser } from './src/services/auth.js';
+const db = openDb(process.env.DATABASE_PATH);
+seedDemo(db);
+await createUser(db, { email: process.env.ADMIN_EMAIL, password: process.env.ADMIN_PASSWORD, role: 'admin' });
+db.close();
+"""], seed_env)
+
+    server_log = open(tmpdir / "server.log", "w")
+    proc = subprocess.Popen(["node", "server.js"], cwd=APP_DIR, env=env, stdout=server_log, stderr=subprocess.STDOUT)
+    console_errors: list[str] = []
+    failed_requests: list[str] = []
+    try:
+        wait_healthz(base, proc)
+        with sync_playwright() as p:
+            browser = p.chromium.launch()
+            context = browser.new_context(viewport={"width": 1280, "height": 900}, locale="fr-FR")
+            page = context.new_page()
+            page.on("pageerror", lambda err: console_errors.append(str(err)))
+            page.on("requestfailed", lambda req: failed_requests.append(f"{req.method} {req.url}"))
+
+            # 1. Accueil + navigation vers une destination.
+            page.goto(base + "/", wait_until="networkidle")
+            assert "TrekSIM" in page.title()
+            assert page.locator(".demo-ribbon").inner_text().strip().startswith("Catalogue de démonstration")
+            assert page.locator('a[href="/esim/portugal"]').count() >= 1
+            page.screenshot(path=str(tmpdir / "home-desktop.png"), full_page=True)
+
+            page.click('a[href="/esim/portugal"]')
+            page.wait_for_url("**/esim/portugal")
+            assert page.locator("h1").inner_text().strip() == "eSIM Portugal"
+            assert page.locator(".package-card").count() == 4
+
+            # 2. Commande invité : formulaire, validation CGV, paiement simulé.
+            page.click('a[href^="/commande?offre=demo-portugal-1go-7j"]')
+            page.wait_for_url("**/commande?offre=demo-portugal-1go-7j")
+            assert page.locator("h1").inner_text().strip() == "Finaliser votre commande"
+            assert "4,90" in page.locator(".summary-total").inner_text()
+
+            # Sans case CGV, le navigateur bloque l'envoi (required).
+            page.fill("#email", "voyageur-e2e@example.test")
+            page.check("#terms")
+            page.click('button[type="submit"]:has-text("Payer")')
+            page.wait_for_url("**/demo-paiement/**")
+            assert "Paiement de démonstration" in page.content()
+            assert "aucun débit réel" in page.locator(".alert-info").inner_text().lower()
+
+            page.screenshot(path=str(tmpdir / "demo-payment.png"), full_page=True)
+            page.click('button[value="confirm"]')
+            page.wait_for_url("**/order/**")
+            assert page.locator("h2").first.inner_text().strip() == "Votre eSIM est prête"
+            assert page.locator('img[alt^="QR code"]').count() == 1
+            assert "LPA:1$demo.treksim.invalid$DEMO-TRK-" in page.locator("#lpa-value").inner_text()
+            assert "Démonstration" in page.locator(".alert-warning").inner_text()
+            order_reference = page.locator(".order-head h1").inner_text().strip()
+            assert order_reference.startswith("TRK-"), order_reference
+            assert page.locator('[data-copy-target="lpa-value"]').count() == 1
+            page.screenshot(path=str(tmpdir / "order-delivered.png"), full_page=True)
+
+            # Rafraîchissement : la livraison reste disponible et identique.
+            page.reload(wait_until="networkidle")
+            assert page.locator('img[alt^="QR code"]').count() == 1
+            assert "LPA:1$demo.treksim.invalid$DEMO-TRK-" in page.locator("#lpa-value").inner_text()
+
+            # 3. Inscription / compte client.
+            account_ctx = browser.new_context(viewport={"width": 390, "height": 844}, locale="fr-FR")
+            account_page = account_ctx.new_page()
+            account_page.on("pageerror", lambda err: console_errors.append(str(err)))
+            account_page.goto(base + "/", wait_until="networkidle")
+            overflow = account_page.evaluate("document.documentElement.scrollWidth > window.innerWidth + 1")
+            assert overflow is False, "Débordement horizontal sur mobile (accueil)"
+            account_page.screenshot(path=str(tmpdir / "home-mobile.png"), full_page=True)
+            account_page.click('a[href="/inscription"]')
+            account_page.wait_for_url("**/inscription")
+            account_page.fill("#register-email", member_email)
+            account_page.fill("#register-password", member_password)
+            account_page.fill("#register-confirm", member_password)
+            account_page.click('button[type="submit"]')
+            account_page.wait_for_url("**/compte**")
+            assert f"Bonjour, {member_email}" in account_page.locator("h1").inner_text()
+            assert "Aucune commande pour le moment" in account_page.content()
+
+            # Commande connectée : rattachée au compte.
+            account_page.goto(base + "/esim/japon", wait_until="networkidle")
+            account_page.click('a[href^="/commande?offre=demo-japon-1go-7j"]')
+            account_page.wait_for_url("**/commande?offre=demo-japon-1go-7j")
+            assert account_page.input_value("#email") == member_email
+            account_page.check("#terms")
+            account_page.click('button[type="submit"]:has-text("Payer")')
+            account_page.wait_for_url("**/demo-paiement/**")
+            account_page.click('button[value="confirm"]')
+            account_page.wait_for_url("**/order/**")
+            page.wait_for_timeout(150)
+            account_page.goto(base + "/compte", wait_until="networkidle")
+            assert "Aucune commande pour le moment" not in account_page.content()
+            assert "eSIM Japon" in account_page.content() or "Japon" in account_page.content()
+            account_page.click("table a")
+            account_page.wait_for_url("**/compte/commandes/**")
+            assert account_page.locator('img[alt^="QR code"]').count() == 1
+
+            # Déconnexion puis reconnexion.
+            account_page.click('button:has-text("Déconnexion")')
+            account_page.wait_for_url(base + "/**")
+            account_page.goto(base + "/compte", wait_until="networkidle")
+            assert "/connexion" in account_page.url
+            account_page.fill("#login-email", member_email)
+            account_page.fill("#login-password", member_password)
+            account_page.click('button[type="submit"]')
+            account_page.wait_for_url("**/compte**")
+            assert member_email in account_page.locator("h1").inner_text()
+            account_ctx.close()
+
+            # 4. Back-office : connexion admin, commandes, détail, catalogue, audit.
+            admin_ctx = browser.new_context(viewport={"width": 1280, "height": 900}, locale="fr-FR")
+            admin_page = admin_ctx.new_page()
+            admin_page.on("pageerror", lambda err: console_errors.append(str(err)))
+            admin_page.goto(base + "/connexion", wait_until="networkidle")
+            admin_page.fill("#login-email", admin_email)
+            admin_page.fill("#login-password", admin_password)
+            admin_page.click('button[type="submit"]')
+            admin_page.wait_for_url("**/compte**")
+            admin_page.goto(base + "/admin", wait_until="networkidle")
+            assert admin_page.locator("h1").inner_text().strip() == "Tableau de bord"
+            assert "Source catalogue" in admin_page.content()
+            assert admin_page.locator(".admin-stats .stat-card").count() >= 6
+            admin_page.screenshot(path=str(tmpdir / "admin-dashboard.png"), full_page=True)
+
+            admin_page.goto(base + "/admin/commandes", wait_until="networkidle")
+            assert order_reference in admin_page.content()
+            admin_page.click(f'a:has-text("{order_reference}")')
+            admin_page.wait_for_url("**/admin/commandes/**")
+            assert "Livraison eSIM" in admin_page.content()
+            assert "LPA:1$demo.treksim.invalid$DEMO-TRK-" not in admin_page.content()
+            assert "AES-256-GCM" in admin_page.content()
+            assert "Remboursement" in admin_page.content()
+            admin_page.screenshot(path=str(tmpdir / "admin-order.png"), full_page=True)
+
+            admin_page.goto(base + "/admin/catalogue", wait_until="networkidle")
+            assert admin_page.locator(".admin-destination").count() == 12
+            assert admin_page.locator("input[name='prix']").count() == 48
+            admin_page.goto(base + "/admin/support", wait_until="networkidle")
+            assert admin_page.locator("h1").inner_text().strip() == "Support"
+            admin_page.goto(base + "/admin/audit", wait_until="networkidle")
+            assert "order.created" in admin_page.content()
+            assert "provisioning.succeeded" in admin_page.content()
+            admin_ctx.close()
+            browser.close()
+
+        assert not console_errors, f"Erreurs JavaScript : {console_errors}"
+        assert not failed_requests, f"Requêtes échouées : {failed_requests}"
+        print("E2E OK — accueil, destination, commande invité, paiement démo, livraison QR, compte, admin.")
+        if os.environ.get("E2E_SCREENSHOTS"):
+            print(f"Captures : {tmpdir}")
+        return 0
+    finally:
+        proc.terminate()
+        try:
+            proc.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+        server_log.close()
+        if not os.environ.get("E2E_SCREENSHOTS"):
+            shutil.rmtree(tmpdir, ignore_errors=True)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

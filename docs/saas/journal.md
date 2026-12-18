@@ -1,0 +1,148 @@
+# Journal du projet
+
+Tenir ce journal à jour pour permettre la reprise après interruption. Chaque entrée est concise, factuelle et sans secret.
+
+## Modèle d'entrée
+
+```markdown
+## [[AAAA-MM-JJ HH:MM]] — [[Phase / titre court]]
+
+- **Inspecté** : [[fichiers, dépôt, services]]
+- **Fait** : [[actions réalisées]]
+- **Commandes exécutées** : [[commande exacte, résultat court]]
+- **Tests** : [[suite exécutée, pass/fail, résultats exacts]]
+- **Décisions prises** : [[D-xxx ou aucune]]
+- **Problèmes / blocages** : [[...]]
+- **Statut global** : fait / testé / en attente / bloqué
+- **Prochaine action** : [[action précise et propriétaire]]
+```
+
+## Reprise de session
+
+1. Lire la dernière entrée du journal, le brief, les décisions récentes et la checklist.
+2. Vérifier l'état Git et les fichiers modifiés depuis la dernière session. (Ici : `/home/orace/saas` n'est pas un dépôt Git ; comparer les dates de fichiers.)
+3. Ne pas refaire les étapes déjà vérifiées ; reprendre à la prochaine action.
+
+---
+
+## 2026-12-18 — Initialisation
+
+- **Inspecté** : dépôt, `docs/saas/`, `docs/seo/`.
+- **Fait** : création des fichiers de suivi (skills `/saas` et `/seo`, 8 agents SEO, `AGENTS.md`, `CLAUDE.md`).
+- **Prochaine action** : lancer la découverte (`/saas`).
+
+---
+
+## 2026-12-18 — Lancement /saas : inspection initiale
+
+- **Inspecté** : `/home/orace/saas` (pas un dépôt Git), `AGENTS.md`, `CLAUDE.md`, `.claude/`, `.opencode/`, `docs/saas/`, `docs/seo/`, sources de la collection SEO.
+- **Constat** : aucune application ni code produit existant ; seuls les skills et agents sont installés. Aucune adresse e-mail, identité, stack, offre ou compte connus.
+- **Fait** : inspection en lecture seule, préparation du questionnaire initial unique.
+- **Statut global** : en attente des réponses au questionnaire.
+- **Prochaine action** : recueillir les réponses groupées du propriétaire, puis consigner brief, décisions et risques et démarrer la phase marché/produit.
+
+---
+
+## 2026-12-18 — Phase 2 : cadrage, brief et hypothèses
+
+- **Inspecté** : dossier `docs/saas/` (templates), skill `/saas` (`references/product-architecture-design.md`).
+- **Fait** : rédaction de `project-brief.md` (problème, cible B2C francophone, périmètre MVP/hors MVP, rôles, règles métier, modèle économique, critères AC-1 à AC-14) ; décisions D-001 à D-011 et hypothèses H-001 à H-010 dans `decisions.md`.
+- **Décisions prises** : D-001 (B2C FR/EUR), D-011 (aucune action externe sans autorisation).
+- **Problèmes / blocages** : aucune réponse du propriétaire au questionnaire initial ; identité légale, pays, marque, domaine, comptes et budget inconnus → hypothèses par défaut documentées, aucune question de routine reposée.
+- **Statut global** : fait (hypothèses à confirmer).
+- **Prochaine action** : recherche marché documentée et datée.
+
+---
+
+## 2026-12-18 — Phase 3 : recherche marché
+
+- **Inspecté** : pages publiques et documentations accessibles le 14–18 déc. 2026 : Airalo Partners (webhooks v2), comparatif Portugal `uncompromised.travel` (14 déc. 2026), FAQ Holafly illimité (3 déc. 2026), comparatif `tutuesim.com` (17 déc. 2026), pages et centre d'aide Saily, eSIM Go Developer Docs (v2.5, 7 déc. 2026), MegaEsim programme revendeur, eSIM Access API docs ; recherche « Mepaye API documentation » sans documentation officielle exploitable trouvée.
+- **Fait** : `recherche-marche.md` (carte marché, observations de prix sourcées, lacunes, positionnement, opportunités, validation faible coût, limites) et `matrice-concurrents.csv` (5 acteurs : Airalo, Holafly, Saily, MegaEsim, eSIM Go).
+- **Décisions prises** : aucune nouvelle décision structurante (confirme D-005).
+- **Problèmes / blocages** : pas de prix Holafly relevé directement ; source prix Airalo secondaire ; aucune validation de demande.
+- **Statut global** : fait (analyse documentaire, pas validation de marché).
+- **Prochaine action** : architecture et UX.
+
+---
+
+## 2026-12-18 — Phase 4 : architecture, UX/UI et back-office
+
+- **Inspecté** : `app/` vide au départ ; contraintes Node 24 / `node:sqlite` / absence d'`openssl`.
+- **Fait** : `architecture.md` (choix Node 24 ESM + HTTP natif + SSR + SQLite + `qrcode@1.5.4`, modèle de données, flux paiement/provisioning/webhook, sécurité, topologie cible, écarts), `ux-ui.md` (palette, routes, états, responsive, accessibilité, limites), `back-office.md` (rôles, pages, audit, limites).
+- **Décisions prises** : D-002 à D-008 (stack, SQLite, adaptateurs paiement/fournisseur, sessions, chiffrement, rôles), D-009 (juridique en brouillon), D-010 (handoff SEO).
+- **Problèmes / blocages** : Mepaye sans documentation API de production ; pas de compte Airalo/Stripe.
+- **Statut global** : fait (spécifications).
+- **Prochaine action** : implémentation du MVP.
+
+---
+
+## 2026-12-18 — Phase 5 : implémentation du MVP
+
+- **Inspecté / créé** : `app/` — `server.js`, `src/config.js`, `src/db.js`, `src/schema.sql` (12 tables), `src/lib/{crypto,logger,markdown}.js`, `src/services/{auth,orders,payments,provisioning,support,catalog}.js`, `src/integrations/payment/{fixture,stripe,mepaye}.js`, `src/integrations/supplier/{fixture,airalo}.js`, `src/web/views/{layout,public,order,admin,error}.js`, `public/{styles.css,app.js}`, `scripts/{seed-demo,create-admin,process-jobs,sync-catalog}.js`, `package.json`, `.env.example`, `.gitignore`.
+- **Fait** : application complète (accueil, destinations, checkout, paiement démo, livraison QR/LPA chiffrée, compte client, support, admin), en-têtes de sécurité, CSRF, rate limiting, journal d'audit, garde-fous de production (`validateRuntimeConfig`).
+- **Config locale** : `.env.local` généré localement (mode 600, clé AES-256-GCM aléatoire non affichée ; non versionnable) ; base `data/treksim.sqlite` seedée (`seed:demo` → 12 destinations, 48 offres synthétiques).
+- **Commandes exécutées** : `node scripts/seed-demo.js` (OK), `node scripts/create-admin.js` (compte admin local), `npm test`.
+- **Bugs corrigés pendant la construction** : import `escapeHtml` manquant dans `markdown.js` et `error.js` ; fichier `mepaye.js` manquant ; normalisation des sauts de ligne dans `stripHtml` ; lecture du cookie CSRF via `ctx.requestCookies` ; statistique `stats.activePackages` dans `adminCatalogPage` ; URL de paiement fixture relative ; message de support trop court dans un test.
+- **Problèmes / blocages** : aucun compte réel (Stripe, Airalo) ; aucune dépense.
+- **Statut global** : fait / testé en local (fixtures).
+- **Prochaine action** : tests automatisés et E2E.
+
+---
+
+## 2026-12-18 — Phase 6 : tests et vérifications
+
+- **Inspecté** : code applicatif, routes, formulaires, back-office.
+- **Fait** : suites `tests/unit.test.js`, `tests/integration.test.js`, `tests/sync.test.js`, `tests/helpers.js` ; E2E Playwright `tests/e2e.py` ; captures de contrôle desktop/mobile ; ajustements visuels (largeur page commande, grille back-office, libellé accueil).
+- **Commandes exécutées** :
+  - `npm test` → **18 tests, 18 pass, 0 fail** (unitaires + intégration + sync Airalo en fixtures, 18 déc. 2026).
+  - `E2E_SCREENSHOTS=1 python3 tests/e2e.py` → **E2E OK** (accueil, destination Portugal, commande invité, paiement démo, QR/LPA livré, persistance au rechargement, inscription/compte mobile sans débordement, commande connectée, déconnexion/reconnexion, admin tableau de bord, commandes, détail sans payload LPA, catalogue, support, audit ; aucune erreur JS ni requête échouée).
+- **Tests** : 18/18 pass ; E2E OK en Chromium local.
+- **Problèmes / blocages** : non testé contre Stripe ou Airalo réels ; pas d'audit d'accessibilité ni de performance outillé ; pas d'audit ASVS formel.
+- **Statut global** : testé en local avec fixtures synthétiques, aucun débit.
+- **Prochaine action** : documents juridiques puis livrables de suivi.
+
+---
+
+## 2026-12-18 — Phase 7 : documents juridiques et livrables
+
+- **Inspecté** : exigences `references/legal-docs-compliance.md`, routes légales, footer, formulaires (case CGV), flux de données réel.
+- **Fait** :
+  - 7 documents dans `app/legal/` : `mentions-legales.md` (14 placeholders), `cgv.md` (13), `confidentialite.md` (16 occurrences / 10 uniques), `cookies.md` (1), `remboursement.md` (6), `usage-acceptable.md` (2), `dpa.md` (19 occurrences / 14 uniques), rendus via `/legal/:slug`.
+  - `legal-document-register.md` (documents, placeholders, points de validation, cohérence code↔textes).
+  - `registre-risques.md`, `services-access-register.md`, `incident-runbook.md`, `checklist-readiness.md`, `matrice-concurrents.csv`.
+  - `docs/seo/handoff-produit.md` (contexte, routes publiques, limites).
+- **Commandes exécutées** : vérification des placeholders par script Python (lecture seule) ; `npm test` reconfirmé après modifications (18 pass / 0 fail).
+- **Décisions prises** : D-009 confirmée ; aucun texte publié comme validé.
+- **Problèmes / blocages** : validation juridique humaine requise ; aucune identité légale fournie ; aucun compte externe créé ; aucun déploiement.
+- **Statut global** : livrables documentaires complétés ; produit **non prêt à lancer** (checklist critique).
+- **Prochaine action (propriétaire)** : fournir identité légale, pays, marque/domaine, comptes (e-mail, paiement, fournisseur eSIM), budget ; faire valider les textes juridiques ; autoriser explicitement les étapes de production.
+
+---
+
+## 2026-12-18 — Refonte visuelle du front inspirée de yesim.app/fr
+
+- **Demande propriétaire** : s'inspirer de `https://yesim.app/fr/` pour le design du front-end.
+- **Inspecté** : page publique Yesim (capture desktop 1440 px et styles calculés : fond `#f6f5f4`, encre `#0b0b0e`, cartes blanches 16–24 px, boutons/onglets en pilules, hero en dégradé pastel, en-tête collant translucide, pied de page sombre). Aucun logo, texte, visuel ni actif Yesim repris.
+- **Fait** :
+  - `public/styles.css` réécrit avec la nouvelle palette (orange `#ff6a2b` pour les accents, encre `#0b0b0e` pour les actions), typographie à repli local, hero en dégradé pêche/lavande, feuille blanche arrondie, cartes de destination avec flèche ronde, en-tête et boutons en pilules, pied de page sombre, responsive conservé.
+  - `src/web/views/public.js` : accueil restructuré (badges, titre centré, recherche en pilule, destinations populaires cliquables, points clés icônes SVG inline, FAQ en deux colonnes avec bandeau CTA) ; cartes de destination « Dès … » avec zone cliquable visuelle.
+  - `src/web/views/layout.js` : en-tête avec navigation à pilules, boutons d'action en pilules, pied de page structuré ; textes de démonstration et juridiques conservés.
+- **Commandes exécutées** :
+  - `npm test` → **18 pass / 0 fail** (reconfirmé).
+  - `E2E_SCREENSHOTS=1 python3 tests/e2e.py` → **E2E OK** ; captures de contrôle accueil desktop/mobile, destination, commande, paiement démo, livraison, admin dans `/tmp/treksim-e2e-vlxoht6j` (hors dépôt).
+- **Vérifications** : aucun débordement horizontal sur mobile (390 px) contrôlé par l'E2E ; routes, sélecteurs et textes testés inchangés.
+- **Limites** : aucun audit d'accessibilité automatisé (contrastes et focus à revérifier outillés) ; pas de police Inter chargée depuis un CDN (repli local, aucune requête tierce) ; identité légale et contenus restent en brouillon/démonstration.
+- **Statut global** : design front mis à jour et testé en local avec fixtures ; produit toujours **non prêt à lancer** (mêmes blocages).
+
+---
+
+## 2026-12-18 — Dépôt git local et analyse Vercel
+
+- **Demande propriétaire** : transformer le dossier en dépôt git pour un déploiement Vercel.
+- **Fait** :
+  - `.gitignore` racine (secrets, `.env.local`, bases SQLite, `node_modules`, journaux, artefacts de test, `.vercel/`) ; `.env.example` conservé.
+  - `git init -b main` ; 130 fichiers suivis ; aucun secret détecté dans les fichiers suivis ; `app/.env.local`, `app/data/` et `app/node_modules/` ignorés.
+  - `README.md` racine (structure, démarrage local, tests, état Vercel) et `docs/saas/deploiement-vercel.md` (contraintes serverless : SQLite local non persistant, boucle `setInterval`, configuration de production stricte, options).
+  - Commit initial créé.
+- **Commandes exécutées** : `git init -b main`, `git add .`, `git check-ignore`, analyse des valeurs de `.env.local` dans les fichiers suivis (aucune occurrence), `git commit`.
+- **Statut** : dépôt git local prêt ; **non déployable en production sur Vercel en l'état** (persistance SQLite et traitements asynchrones incompatibles avec les fonctions serverless). Aucun dépôt distant créé, aucun push, aucun projet ni déploiement Vercel, aucune autorisation de production.

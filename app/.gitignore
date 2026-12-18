@@ -1,0 +1,9 @@
+node_modules/
+.env
+.env.local
+data/*.sqlite
+data/*.sqlite-wal
+data/*.sqlite-shm
+*.log
+test-results/
+tests/__pycache__/
