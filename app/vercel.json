@@ -1,11 +1,8 @@
 {
   "version": 2,
   "functions": {
-    "api/index.js": {
-      "includeFiles": "{src,scripts,legal,public}/**"
+    "server.js": {
+      "includeFiles": "app/{src,scripts,legal,public}/**"
     }
-  },
-  "rewrites": [
-    { "source": "/(.*)", "destination": "/api" }
-  ]
+  }
 }
