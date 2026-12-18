@@ -196,7 +196,7 @@ export function createApp({ config, db, supplier, paymentProvider, logger: log =
       if (!merged['Content-Type']) merged['Content-Type'] = 'text/html; charset=utf-8';
       const cookies = [...(ctx.cookies || [])];
       if (ctx.setCsrfCookie && ctx.csrfToken) {
-        cookies.push(cookieHeader(COOKIE_CSRF, ctx.csrfToken, { secure: config.production, httpOnly: true, sameSite: 'Lax', maxAge: 60 * 60 * 24 * 7 }));
+        cookies.push(cookieHeader(COOKIE_CSRF, ctx.csrfToken, { secure: config.production || config.appUrl.startsWith('https://'), httpOnly: true, sameSite: 'Lax', maxAge: 60 * 60 * 24 * 7 }));
       }
       if (cookies.length) merged['Set-Cookie'] = cookies;
       res.writeHead(status, merged);
@@ -323,10 +323,12 @@ export function createApp({ config, db, supplier, paymentProvider, logger: log =
     }
     const h = baseResponseHelpers(res, ctx);
     const setSession = (rawToken, maxAge) => {
-      ctx.cookies.push(cookieHeader(COOKIE_SESSION, rawToken, { secure: config.production, httpOnly: true, sameSite: 'Lax', maxAge }));
+      const secure = config.production || config.appUrl.startsWith('https://');
+      ctx.cookies.push(cookieHeader(COOKIE_SESSION, rawToken, { secure, httpOnly: true, sameSite: 'Lax', maxAge }));
     };
     const clearSession = () => {
-      ctx.cookies.push(cookieHeader(COOKIE_SESSION, '', { secure: config.production, httpOnly: true, sameSite: 'Lax', maxAge: 0 }));
+      const secure = config.production || config.appUrl.startsWith('https://');
+      ctx.cookies.push(cookieHeader(COOKIE_SESSION, '', { secure, httpOnly: true, sameSite: 'Lax', maxAge: 0 }));
     };
     const rotateCsrf = () => {
       ctx.csrfToken = randomToken(32);

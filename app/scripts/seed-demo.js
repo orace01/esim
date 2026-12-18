@@ -74,7 +74,7 @@ export function seedDemo(db) {
   return { destinations: Object.keys(destinationIds).length };
 }
 
-const isMain = import.meta.url === new URL(`file://${process.argv[1]}`).href;
+const isMain = import.meta.url === new URL(`file://${process.argv[1]}`).href && !process.env.VERCEL;
 if (isMain) {
   loadEnvFiles();
   const config = loadConfig();

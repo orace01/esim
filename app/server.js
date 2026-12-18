@@ -6,6 +6,7 @@ import { createApp } from './src/app.js';
 import { createSupplier } from './src/integrations/supplier/index.js';
 import { createPaymentProvider } from './src/integrations/payment/index.js';
 import { assertCatalogAllowedInProduction } from './src/services/catalog.js';
+import { createRuntime } from './src/runtime.js';
 
 export function buildServer({ config, db }) {
   const supplier = createSupplier(config);
@@ -50,8 +51,37 @@ async function main() {
   process.on('SIGTERM', () => shutdown('SIGTERM'));
 }
 
+let serverlessRuntime = null;
+
+function getServerlessRuntime() {
+  if (!serverlessRuntime) {
+    serverlessRuntime = Promise.resolve()
+      .then(() => createRuntime({ autoSeedDemo: true }))
+      .catch((error) => {
+        serverlessRuntime = null;
+        throw error;
+      });
+  }
+  return serverlessRuntime;
+}
+
+export default async function handler(req, res) {
+  try {
+    const runtime = await getServerlessRuntime();
+    await runtime.app.handler(req, res);
+  } catch (error) {
+    logger.error('serverless.request_failed', { code: error.code || 'SERVERLESS_ERROR' });
+    if (!res.headersSent) {
+      res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
+      res.end('Service temporairement indisponible.');
+    } else {
+      res.end();
+    }
+  }
+}
+
 const isMain = process.argv[1] && new URL(`file://${process.argv[1]}`).href === import.meta.url;
-if (isMain) {
+if (isMain && !process.env.VERCEL) {
   main().catch((error) => {
     logger.error('server.fatal', { code: error.code || 'FATAL' });
     process.exit(1);
