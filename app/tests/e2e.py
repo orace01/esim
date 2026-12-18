@@ -150,8 +150,27 @@ db.close();
             account_page.goto(base + "/", wait_until="networkidle")
             overflow = account_page.evaluate("document.documentElement.scrollWidth > window.innerWidth + 1")
             assert overflow is False, "Débordement horizontal sur mobile (accueil)"
+
+            # Menu mobile repliable : fermé par défaut, ouverture, fermeture clavier et navigation.
+            nav_toggle = account_page.locator("[data-nav-toggle]")
+            site_menu = account_page.locator("#site-menu")
+            assert nav_toggle.is_visible(), "Bouton menu mobile visible"
+            assert nav_toggle.get_attribute("aria-expanded") == "false"
+            assert not site_menu.is_visible(), "Menu mobile fermé par défaut"
+            nav_toggle.click()
+            assert nav_toggle.get_attribute("aria-expanded") == "true"
+            assert site_menu.is_visible(), "Menu mobile déplié"
+            assert account_page.locator('#site-menu a[href="/destinations"]').is_visible()
+            menu_box = site_menu.bounding_box()
+            assert menu_box and menu_box["x"] >= 0 and menu_box["x"] + menu_box["width"] <= 390.5
+            assert menu_box["y"] + menu_box["height"] <= 844, "Menu mobile contenu dans l'écran"
+            account_page.keyboard.press("Escape")
+            assert nav_toggle.get_attribute("aria-expanded") == "false"
+            assert not site_menu.is_visible(), "Menu mobile fermé avec Échap"
             account_page.screenshot(path=str(tmpdir / "home-mobile.png"), full_page=True)
-            account_page.click('a[href="/inscription"]')
+            nav_toggle.click()
+            assert site_menu.is_visible()
+            account_page.locator('#site-menu a[href="/inscription"]').click()
             account_page.wait_for_url("**/inscription")
             account_page.fill("#register-email", member_email)
             account_page.fill("#register-password", member_password)
@@ -179,8 +198,10 @@ db.close();
             account_page.wait_for_url("**/compte/commandes/**")
             assert account_page.locator('img[alt^="QR code"]').count() == 1
 
-            # Déconnexion puis reconnexion.
-            account_page.click('button:has-text("Déconnexion")')
+            # Déconnexion (depuis le menu mobile) puis reconnexion.
+            nav_toggle.click()
+            assert site_menu.is_visible()
+            account_page.locator('#site-menu button:has-text("Déconnexion")').click()
             account_page.wait_for_url(base + "/**")
             account_page.goto(base + "/compte", wait_until="networkidle")
             assert "/connexion" in account_page.url

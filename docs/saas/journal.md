@@ -161,3 +161,15 @@ Tenir ce journal à jour pour permettre la reprise après interruption. Chaque e
 - **Vérifié en ligne** : `/healthz` 200 ; pages publiques, CSS/JS, destinations, pages légales, contact, connexion/inscription 200 ; parcours commande invité → paiement démo → QR/LPA livré ; inscription/compte/reconnexion ; admin redirige vers connexion ; webhook fixture 404 ; en-têtes de sécurité présents.
 - **Limites** : SQLite dans `/tmp` éphémère et non partagé entre instances ; catalogue démo ré-amorcé à froid ; paiement/eSIM simulés ; aucun compte admin créé ; textes juridiques brouillons ; aucune sauvegarde/supervision. URL : https://esim-gamma-drab.vercel.app/ — **démo publique, pas production fiable**.
 - **Statut** : en ligne et fonctionnel en démo ; production réelle toujours bloquée (base managée ou VPS, comptes Stripe/Airalo, identité légale, validation juridique).
+
+---
+
+## 2026-12-18 — Barre de navigation mobile repliable
+
+- **Demande propriétaire** : gérer la barre de tâches (navigation d'en-tête) pour la version mobile, sous forme de menu repliable bien agencé.
+- **Fait** :
+  - `app/src/web/views/layout.js` : ajout d'un bouton menu (`data-nav-toggle`, `aria-expanded`, `aria-controls="site-menu"`) et regroupement navigation + actions dans `#site-menu`.
+  - `app/public/styles.css` : sous 860 px, la navigation et les actions deviennent un panneau dépliant flottant (coins arrondis, ombre, défilement interne si besoin) ; icône hamburger animée en croix ; liens en pleine largeur avec chevron ; boutons compte alignés en grille ; aucune régression desktop.
+  - `app/public/app.js` : ouverture/fermeture au clic, fermeture par Échap (focus rendu au bouton), clic extérieur, clic sur un lien, et au retour en largeur desktop.
+  - `app/tests/e2e.py` : vérifications mobile ajoutées (menu fermé par défaut, ouverture, visibilité des liens, confinement dans l'écran, fermeture Échap).
+- **Vérifié** : `npm test` 18 pass / 0 fail ; `python3 app/tests/e2e.py` OK (parcours complet, menu mobile ouvert/fermé et déconnexion depuis le menu) ; contrôle Playwright local à 390 px et 320 px (invité et connecté) : pas de débordement horizontal, panneau contenu dans l'écran, liens/boutons visibles, Échap et clic extérieur ferment le menu, déconnexion depuis le menu opérationnelle ; desktop 1280 px et 900 px inchangé (bouton masqué, menu horizontal).

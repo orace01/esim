@@ -1,6 +1,45 @@
 (function () {
   'use strict';
 
+  var header = document.querySelector('[data-site-header]');
+  var menuToggle = document.querySelector('[data-nav-toggle]');
+  var siteMenu = document.querySelector('[data-site-menu]');
+  var navLabel = document.querySelector('[data-nav-label]');
+  if (header && menuToggle && siteMenu) {
+    var closeMenu = function (restoreFocus) {
+      if (!header.classList.contains('menu-open')) return;
+      header.classList.remove('menu-open');
+      menuToggle.setAttribute('aria-expanded', 'false');
+      menuToggle.setAttribute('aria-label', 'Ouvrir le menu');
+      if (navLabel) navLabel.textContent = 'Menu';
+      if (restoreFocus) menuToggle.focus();
+    };
+    var openMenu = function () {
+      header.classList.add('menu-open');
+      menuToggle.setAttribute('aria-expanded', 'true');
+      menuToggle.setAttribute('aria-label', 'Fermer le menu');
+      if (navLabel) navLabel.textContent = 'Fermer';
+    };
+    menuToggle.addEventListener('click', function () {
+      if (header.classList.contains('menu-open')) closeMenu(false);
+      else openMenu();
+    });
+    siteMenu.addEventListener('click', function (event) {
+      var link = event.target.closest ? event.target.closest('a') : null;
+      if (link) closeMenu(false);
+    });
+    document.addEventListener('click', function (event) {
+      if (header.classList.contains('menu-open') && !header.contains(event.target)) closeMenu(false);
+    });
+    document.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape') closeMenu(true);
+    });
+    var desktopQuery = window.matchMedia('(min-width: 861px)');
+    var onViewportChange = function (event) { if (event.matches) closeMenu(false); };
+    if (desktopQuery.addEventListener) desktopQuery.addEventListener('change', onViewportChange);
+    else if (desktopQuery.addListener) desktopQuery.addListener(onViewportChange);
+  }
+
   document.querySelectorAll('[data-copy-target]').forEach(function (button) {
     button.addEventListener('click', function () {
       var target = document.getElementById(button.getAttribute('data-copy-target'));

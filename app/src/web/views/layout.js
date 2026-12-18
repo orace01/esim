@@ -16,28 +16,34 @@ export function layout({ title, description = '', user = null, csrfToken = '', d
 <body class="${escapeHtml(bodyClass)}">
   <a class="skip-link" href="#contenu">Aller au contenu</a>
   ${demoCatalog ? `<div class="demo-ribbon" role="status">Catalogue de démonstration — offres, prix et eSIM simulés. Aucune vente réelle n’est effectuée.</div>` : ''}
-  <header class="site-header">
+  <header class="site-header" data-site-header>
     <div class="container header-inner">
       <a class="brand" href="/" aria-label="TrekSIM, accueil">
         <span class="brand-mark" aria-hidden="true">T</span>
         <span>Trek<span>SIM</span></span>
       </a>
-      <nav class="main-nav" aria-label="Navigation principale">
-        <a href="/destinations">Destinations</a>
-        <a href="/#comment-ca-marche">Comment ça marche</a>
-        <a href="/contact">Aide</a>
-        ${user ? '<a href="/compte">Mon compte</a>' : ''}
-        ${staff ? '<a href="/admin">Admin</a>' : ''}
-      </nav>
-      <div class="header-actions">
-        ${user
-          ? `<span class="user-chip" title="${escapeHtml(user.email)}">${escapeHtml(user.email.split('@')[0])}</span>
-             <form method="post" action="/deconnexion" class="inline-form">
-               <input type="hidden" name="_csrf" value="${escapeHtml(csrfToken)}">
-               <button class="btn btn-dark btn-sm" type="submit">Déconnexion</button>
-             </form>`
-          : `<a class="btn btn-ghost btn-sm" href="/inscription">Créer un compte</a>
-             <a class="btn btn-dark btn-sm" href="/connexion">Se connecter</a>`}
+      <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-menu" aria-label="Ouvrir le menu" data-nav-toggle>
+        <span class="nav-toggle-icon" aria-hidden="true"><span></span><span></span><span></span></span>
+        <span class="nav-toggle-label" data-nav-label>Menu</span>
+      </button>
+      <div class="site-menu" id="site-menu" data-site-menu>
+        <nav class="main-nav" aria-label="Navigation principale">
+          <a href="/destinations">Destinations</a>
+          <a href="/#comment-ca-marche">Comment ça marche</a>
+          <a href="/contact">Aide</a>
+          ${user ? '<a href="/compte">Mon compte</a>' : ''}
+          ${staff ? '<a href="/admin">Admin</a>' : ''}
+        </nav>
+        <div class="header-actions">
+          ${user
+            ? `<span class="user-chip" title="${escapeHtml(user.email)}">${escapeHtml(user.email.split('@')[0])}</span>
+               <form method="post" action="/deconnexion" class="inline-form">
+                 <input type="hidden" name="_csrf" value="${escapeHtml(csrfToken)}">
+                 <button class="btn btn-dark btn-sm" type="submit">Déconnexion</button>
+               </form>`
+            : `<a class="btn btn-ghost btn-sm" href="/inscription">Créer un compte</a>
+               <a class="btn btn-dark btn-sm" href="/connexion">Se connecter</a>`}
+        </div>
       </div>
     </div>
   </header>
