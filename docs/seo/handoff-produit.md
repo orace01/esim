@@ -23,7 +23,7 @@
 | `GET /legal/cgv` | Conditions générales de vente (brouillon) | basse | brouillon |
 | `GET /legal/confidentialite` | Politique de confidentialité (brouillon) | basse | brouillon |
 | `GET /legal/cookies` | Politique cookies (brouillon) | basse | brouillon |
-| `GET /legal/remboursement` | Remboursement et annulation (brouillon) | basse | brouillon |
+| `GET /legal/remboursement` | Politique de remboursement (brouillon) | basse | brouillon |
 | `GET /legal/usage-acceptable` | Politique d'usage acceptable (brouillon) | basse | brouillon |
 | `GET /legal/dpa` | DPA B2B (brouillon, non lié dans le footer) | nulle | brouillon |
 | `GET /robots.txt` | Directives : exclut `/admin`, `/compte`, `/order`, `/commande`, `/demo-paiement`, `/api/` | — | implémenté |

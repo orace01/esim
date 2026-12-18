@@ -1,6 +1,8 @@
 # Registre des documents juridiques
 
-> Mise à jour : 2026-12-18. **Tous les documents sont des brouillons de travail** contenant des placeholders visibles. Aucun n'a été validé par un professionnel du droit ni publié comme version contractuelle définitive.
+> Mise à jour : 2026-12-18. **Tous les documents sont des brouillons de travail** contenant des placeholders visibles (`[[À CONFIRMER : …]]`). Aucun n'a été validé par un professionnel du droit ni publié comme version contractuelle définitive.
+>
+> Réécriture du 2026-12-18 : style court et opérationnel inspiré de numerovirtuelsms.com (pages pratiques, phrases directes, listes « En bref »), avec des formulations originales adaptées au service eSIM de TrekSIM. Les textes ne sont pas copiés du site de référence. Les deux placeholders prioritaires à remplacer par le propriétaire sont `[[À CONFIRMER : nom de l'entreprise]]` et `[[À CONFIRMER : e-mail du support]]`.
 
 ## Vue d'ensemble
 
@@ -12,21 +14,22 @@
 | Politique de confidentialité | brouillon 2026-12-18 | FR | à confirmer | `app/legal/confidentialite.md` — `GET /legal/confidentialite` | brouillon | — | — |
 | Politique cookies / consentement | brouillon 2026-12-18 | FR | à confirmer | `app/legal/cookies.md` — `GET /legal/cookies` | brouillon | — | — |
 | Remboursement / annulation | brouillon 2026-12-18 | FR | à confirmer | `app/legal/remboursement.md` — `GET /legal/remboursement` | brouillon | — | — |
-| Usage acceptable | brouillon 2026-12-18 | FR | à confirmer | `app/legal/usage-acceptable.md` — `GET /legal/usage-acceptable` | brouillon | — | — |
-| Suppression / export des données | à rédiger | — | — | Droit mentionné dans la politique de confidentialité ; pas de procédure outillée | à faire | — | — |
+| Politique d'usage acceptable | brouillon 2026-12-18 | FR | à confirmer | `app/legal/usage-acceptable.md` — `GET /legal/usage-acceptable` | brouillon | — | — |
+| Suppression / export des données | à rédiger | — | — | Droit mentionné dans la politique de confidentialité ; suppression sur demande auprès du support, pas de procédure outillée | à faire | — | — |
 | DPA / sous-traitance | brouillon 2026-12-18 | FR | à confirmer | `app/legal/dpa.md` — route technique `/legal/dpa` définie mais non liée dans le footer (document B2B) | brouillon | — | — |
 
-**Volume** : 391 lignes de Markdown ; **71 occurrences** de `[[À CONFIRMER : …]]` (55 formulations distinctes) réparties ainsi :
-mentions légales 14, CGV 13, confidentialité 16 (10 uniques), cookies 1, remboursement 6, usage acceptable 2, DPA 19 (14 uniques).
+**Volume** : 358 lignes de Markdown ; **55 occurrences** de `[[À CONFIRMER : …]]` (30 formulations distinctes) réparties ainsi :
+mentions légales 11, CGV 11, confidentialité 12, cookies 1, remboursement 5, usage acceptable 2, DPA 13.
+Dont 15 occurrences des deux placeholders prioritaires : `nom de l'entreprise` (4) et `e-mail du support` (11).
 
 ## Faits vérifiés et sources
 
 | Fait | Valeur / source | Source (URL, date) | Document(s) concerné(s) |
 |---|---|---|---|
-| Identité de l'éditeur | `[[À CONFIRMER]]` — aucune fournie | — | Mentions légales, CGV, confidentialité, DPA |
-| Adresse / immatriculation | `[[À CONFIRMER]]` | — | Mentions légales |
-| Hébergeur | `[[À CONFIRMER]]` | — | Mentions légales, confidentialité, DPA |
-| Contact | `[[e-mail professionnel non fourni]]` (variables `SUPPORT_EMAIL`, `LEGAL_CONTACT_EMAIL` disponibles) | `.env.example` | Tous |
+| Identité de l'éditeur | `[[À CONFIRMER]]` — nom d'entreprise à fournir par le propriétaire | — | Tous |
+| Adresse / immatriculation / pays | `[[À CONFIRMER]]` — à fournir avec l'identité | — | Mentions légales, CGV, confidentialité, DPA |
+| Hébergeur | Vercel Inc., 440 N Barranca Ave #4133, Covina, CA 91723, États-Unis (site actuellement déployé sur Vercel) | `docs/saas/deploiement-vercel.md` | Mentions légales, confidentialité, DPA |
+| Contact | `[[À CONFIRMER : e-mail du support]]` — adresse à fournir par le propriétaire (variables `SUPPORT_EMAIL`, `LEGAL_CONTACT_EMAIL` disponibles) | `.env.example` | Tous |
 | Sous-traitants | `[[À CONFIRMER]]` : paiement (Stripe et/ou autre), fournisseur eSIM (Airalo et/ou autre), hébergeur, service d'e-mail | `architecture.md` | Confidentialité, DPA |
 | Transferts hors juridiction | `[[À CONFIRMER]]` — dépend du choix d'hébergeur et de prestataires | — | Confidentialité, DPA |
 | Durées de conservation | `[[À CONFIRMER]]` — aucun délai validé | — | Confidentialité |

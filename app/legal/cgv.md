@@ -1,96 +1,90 @@
 # Conditions générales de vente
 
-**Version de travail du 18 décembre 2026 — document non publié, à valider par un professionnel du droit avant mise en ligne.**
+Dernière mise à jour : 18 décembre 2026
 
-Les présentes conditions générales de vente (« CGV ») encadrent la vente de forfaits de données mobiles au format eSIM sur le site TrekSIM (nom de travail). Elles doivent être acceptées avant toute commande. En cas de contradiction, les dispositions impératives protégeant le consommateur prévalent.
+Les présentes conditions régissent la vente de forfaits eSIM sur TrekSIM (nom de travail). Elles sont acceptées avant chaque commande. Les dispositions impératives qui protègent le consommateur restent applicables.
 
-## Article 1 — Identité du vendeur
+## 1. Le vendeur
 
-Le vendeur est [[À CONFIRMER : raison sociale, forme juridique, adresse, RCS/SIREN, e-mail professionnel]], ci-après « le Vendeur ». Le site est édité par ce même vendeur ; voir les [mentions légales](/legal/mentions-legales).
+Le site est édité et les forfaits sont vendus par [[À CONFIRMER : nom de l'entreprise]], [[À CONFIRMER : forme juridique et adresse du siège]], joignable à [[À CONFIRMER : e-mail du support]]. Voir les [mentions légales](/legal/mentions-legales).
 
-## Article 2 — Description du service
+## 2. Le service
 
-Le service consiste à fournir un profil eSIM permettant d'accéder à un volume de données mobiles prédéfini, sur une ou plusieurs destinations, pendant une durée de validité déterminée. L'eSIM est un contenu numérique : elle ne comprend pas de carte SIM physique ni, sauf mention explicite contraire sur l'offre, de numéro de téléphone ou de service voix/SMS.
+Vous achetez un forfait de données mobiles au format eSIM, valable sur la ou les destinations et pendant la durée indiquées sur l'offre. Sauf mention contraire, l'eSIM ne comprend ni carte SIM physique, ni numéro de téléphone, ni appels, ni SMS.
 
-Les caractéristiques essentielles de chaque offre (destination, volume de données ou caractère illimité, durée, prix) sont indiquées sur la page de la destination et récapitulées avant paiement. Les débits, technologies réseau, partage de connexion éventuel et couverture dépendent de l'opérateur local partenaire et du terminal utilisé. Les débits peuvent être réduits au-delà d'un usage raisonnable ou d'un seuil indiqué sur l'offre.
+Les caractéristiques essentielles (destinations, volume de données ou caractère illimité, durée, prix) sont affichées sur la page de l'offre et récapitulées avant paiement. Le débit, la technologie réseau, le partage de connexion et la couverture dépendent de l'opérateur local et de votre appareil. Le débit peut être réduit au-delà d'un usage raisonnable.
 
-## Article 3 — Conditions préalables à la commande
+## 3. Avant de commander
 
-Le client doit vérifier avant l'achat que :
+Vérifiez que :
 
-1. son téléphone ou appareil est **compatible eSIM** et **désimlocké** ;
-2. il peut installer un profil eSIM supplémentaire et que son système d'exploitation est à jour ;
-3. son voyage et les dates d'utilisation correspondent à la destination et à la durée de validité choisies ;
-4. l'adresse e-mail saisie est valide et accessible, car elle sert à identifier la commande et à contacter le client.
+- votre téléphone est compatible eSIM, désimlocké et à jour ;
+- il peut accueillir une eSIM supplémentaire ;
+- votre voyage et les dates d'utilisation correspondent à la destination et à la durée choisies ;
+- l'adresse e-mail saisie est valide : elle sert à identifier la commande et à vous contacter.
 
-Le Vendeur ne peut garantir la compatibilité de tous les appareils ou opérateurs. Les listes de compatibilité communiquées sont indicatives et évoluent selon les fabricants. Un achat réalisé pour un appareil incompatible ou verrouillé ne constitue pas en soi un motif de remboursement, sous réserve des droits légaux du consommateur.
+Les listes de compatibilité sont indicatives. Un achat pour un appareil incompatible ou verrouillé n'ouvre pas droit à remboursement, sous réserve des droits légaux du consommateur.
 
-## Article 4 — Commande et prix
+## 4. Commande et prix
 
-Le client sélectionne une offre, saisit son adresse e-mail, accepte les présentes CGV, la politique de confidentialité et la politique de remboursement, puis valide sa commande. La commande est enregistrée avec une référence unique. Une confirmation est affichée à l'écran et un lien de suivi est généré.
+Vous choisissez une offre, saisissez votre adresse e-mail, acceptez les présentes CGV, la [politique de confidentialité](/legal/confidentialite) et la [politique de remboursement](/legal/remboursement), puis validez. Chaque commande reçoit une référence unique et un lien de suivi.
 
-Les prix sont affichés en euros (EUR). Ils s'entendent toutes taxes comprises si le Vendeur est assujetti à la TVA ; la situation fiscale et la mention de TVA sont à confirmer : [[À CONFIRMER : régime de TVA applicable et mentions TTC/HT]]. Le montant total dû est recalculé côté serveur à partir de l'offre enregistrée. Les éventuels frais supplémentaires sont indiqués avant paiement.
+Les prix sont affichés en euros (EUR). Le prix applicable est celui affiché et enregistré au moment de la commande. [[À CONFIRMER : régime de TVA applicable et mention TTC/HT]].
 
-Le Vendeur peut modifier ses prix à tout moment ; le prix applicable est celui affiché et enregistré au moment de la commande.
+## 5. Paiement
 
-## Article 5 — Paiement
+Le paiement s'effectue en ligne auprès du prestataire de paiement affiché au moment de la commande. L'éditeur ne stocke aucune donnée de carte bancaire. La commande est considérée comme payée après confirmation du prestataire.
 
-Le paiement s'effectue en ligne par le moyen de paiement proposé au moment de la commande : [[À CONFIRMER : prestataires de paiement activés, cartes ou moyens acceptés]]. Le paiement est traité par un prestataire tiers ; le Vendeur ne stocke pas les données de carte bancaire. La commande est considérée comme payée après confirmation du prestataire de paiement.
+En mode démonstration, le paiement est simulé : aucun montant réel n'est prélevé et aucune eSIM réelle n'est livrée.
 
-En mode démonstration, le paiement est simulé et aucun montant réel n'est prélevé ; aucune eSIM réelle n'est livrée.
+L'éditeur peut annuler une commande en cas de paiement refusé, de fraude suspectée ou d'erreur manifeste sur le prix ou la description, avec remboursement intégral des sommes encaissées.
 
-Le Vendeur peut suspendre ou annuler une commande en cas de paiement refusé, de fraude suspectée ou d'erreur manifeste de prix ou de description, avec remboursement intégral des sommes encaissées le cas échéant.
+## 6. Livraison de l'eSIM
 
-## Article 6 — Livraison de l'eSIM
+Après confirmation du paiement, l'eSIM est commandée auprès de notre fournisseur partenaire. Elle est mise à disposition sur la page de suivi de la commande (et dans votre espace client si vous avez un compte) sous forme de QR code et d'instructions d'installation, ainsi que des informations LPA le cas échéant. Délai indicatif : [[À CONFIRMER : délai de livraison indicatif]].
 
-Après confirmation du paiement, la commande est transmise au fournisseur partenaire. La livraison intervient lorsque l'eSIM et ses instructions d'installation sont mises à disposition au client via son lien de suivi ou son espace client, au plus tard [[À CONFIRMER : délai indicatif de mise à disposition]] après paiement. Le client reçoit un QR code d'installation et, le cas échéant, des informations d'installation manuelle (adresse SM-DP+, code d'activation).
+Si la livraison échoue du fait de l'éditeur ou du fournisseur, la livraison est relancée ou la commande remboursée selon la [politique de remboursement](/legal/remboursement).
 
-En cas d'échec de livraison imputable au Vendeur ou au fournisseur, le client en est informé et ne supporte aucun coût supplémentaire. Le Vendeur relance la livraison ou procède au remboursement intégral dans les conditions de la politique de remboursement.
+Installez l'eSIM selon les instructions fournies. Conservez votre QR code et ne le partagez qu'avec les personnes autorisées. Une eSIM ne peut être installée que sur un seul appareil. Une installation avant le départ est recommandée.
 
-L'eSIM doit être installée selon les instructions fournies. Le client est responsable de la conservation de son QR code et ne doit le partager qu'avec les personnes autorisées. Une eSIM ne peut être installée que sur un seul appareil. Les délais d'installation et d'activation dépendent du terminal et du réseau local ; l'installation avant le départ est recommandée.
+## 7. Droit de rétractation et contenu numérique
 
-## Article 7 — Droit de rétractation et contenus numériques
+L'eSIM est un contenu numérique fourni immédiatement après paiement. En validant sa commande, le client demande sa livraison immédiate. Le droit de rétractation, lorsqu'il s'applique, s'éteint lorsque la fourniture du contenu numérique a commencé avec l'accord préalable exprès du client et sa renonciation : [[À CONFIRMER : référence légale et mécanisme de recueil du consentement]].
 
-Le consommateur dispose en principe d'un délai de quatorze (14) jours pour se rétracter d'un contrat conclu à distance, conformément au droit applicable : [[À CONFIRMER : référence légale du droit de rétractation applicable]].
+Si l'eSIM n'a pas été installée ni activée, le client peut demander l'annulation selon la [politique de remboursement](/legal/remboursement).
 
-Toutefois, conformément aux règles applicables aux contenus numériques fournis immédiatement, le client demande expressément la livraison de l'eSIM dès la confirmation du paiement et reconnaît qu'en donnant son accord préalable exprès et en renonçant à son droit de rétractation, il perd ce droit lorsque la fourniture du contenu numérique a commencé. Cette renonciation doit être recueillie de manière explicite et distincte avant le paiement et documentée : [[À CONFIRMER : mécanisme de recueil du consentement et case dédiée]].
+## 8. Garanties légales
 
-Si le client n'a pas encore téléchargé, installé ou activé l'eSIM, il peut demander l'annulation selon les conditions de la [politique de remboursement](/legal/remboursement).
+L'éditeur reste tenu des garanties légales de conformité prévues par le droit applicable : [[À CONFIRMER : dispositions applicables]]. En cas de défaut de conformité, le client peut demander la mise en conformité, une réduction du prix ou la résolution du contrat dans les conditions légales.
 
-## Article 8 — Garanties légales et conformité
+Les limitations de couverture, de débit ou de disponibilité liées à l'opérateur local, à la géographie, à l'appareil ou à un usage non conforme ne sont pas des défauts de conformité lorsqu'elles étaient raisonnablement prévisibles.
 
-Le Vendeur reste tenu des garanties légales de conformité et des vices cachés applicables au contenu numérique, dans les conditions prévues par le droit en vigueur : [[À CONFIRMER : transposition exacte des garanties légales applicables]]. En cas de défaut de conformité, le client peut demander la mise en conformité, une réduction du prix ou la résolution du contrat dans les conditions légales.
+## 9. Remboursement et annulation
 
-Les limitations de couverture, de débit ou de disponibilité tenant à l'opérateur local, à la géographie, au terminal ou à une utilisation non conforme ne constituent pas un défaut de conformité lorsqu'elles étaient raisonnablement prévisibles et portées à la connaissance du client. Les interruptions imputables au fournisseur partenaire sont traitées conformément à la politique de remboursement.
+Les cas de remboursement, la procédure et les délais sont décrits dans la [politique de remboursement](/legal/remboursement). Les remboursements sont effectués sur le moyen de paiement initial.
 
-## Article 9 — Remboursements
+## 10. Usage du service
 
-Les conditions, cas d'éligibilité et délais de traitement sont détaillés dans la [politique de remboursement et d'annulation](/legal/remboursement). Les remboursements sont effectués sur le moyen de paiement initial, dans les limites permises par le prestataire de paiement.
+Le client s'engage à fournir des informations exactes, à utiliser l'eSIM de manière licite et personnelle et à respecter la [politique d'usage acceptable](/legal/usage-acceptable). Il est responsable de la confidentialité de son lien de commande et de son QR code.
 
-## Article 10 — Obligations du client
+## 11. Responsabilité
 
-Le client s'engage à fournir des informations exactes, à utiliser l'eSIM de manière licite et conforme à sa destination, à ne pas revendre ou partager l'accès de manière abusive, et à respecter la [politique d'usage acceptable](/legal/usage-acceptable). Le client est responsable de l'usage de son lien de commande, qui permet d'accéder aux informations d'installation.
+Chaque partie répond des dommages directs et prévisibles causés par sa faute. L'éditeur ne peut limiter sa responsabilité en cas de dommage corporel, de faute lourde ou dolosive, ou d'inexécution d'une obligation essentielle. Il n'est pas responsable de l'usage de l'eSIM sur un appareil incompatible, verrouillé ou modifié, ni des restrictions propres à l'opérateur d'origine du client.
 
-## Article 11 — Responsabilité
-
-Chaque partie répond des dommages directs et prévisibles résultant de sa faute. Le Vendeur ne peut limiter sa responsabilité en cas de dommage corporel, de faute lourde ou dolosive, ou en cas d'inexécution d'une obligation essentielle. Les limitations éventuelles sont celles autorisées par le droit applicable : [[À CONFIRMER : plafond de responsabilité éventuel hors consommateurs]]. Le Vendeur n'est pas responsable de l'usage de l'eSIM sur un appareil incompatible, verrouillé ou modifié, ni des restrictions propres à l'opérateur d'origine du client.
-
-## Article 12 — Force majeure
-
-La responsabilité du Vendeur ne peut être engagée en cas de force majeure au sens du droit applicable. Les prestations sont alors suspendues ou annulées avec remboursement des sommes non exécutées, sauf si l'événement est définitif.
-
-## Article 13 — Données personnelles
+## 12. Données personnelles
 
 Les données sont traitées conformément à la [politique de confidentialité](/legal/confidentialite) et à la [politique cookies](/legal/cookies).
 
-## Article 14 — Réclamations, médiation et litiges
+## 13. Réclamations, médiation et litiges
 
-Toute réclamation doit être adressée au support : [[À CONFIRMER : adresse e-mail professionnelle de réclamation]], ou via le [formulaire de contact](/contact). Le consommateur peut recourir gratuitement à un médiateur de la consommation : [[À CONFIRMER : médiateur compétent et coordonnées]]. Le contrat est soumis au droit [[À CONFIRMER : droit applicable]], sans priver le consommateur des règles impératives de son lieu de résidence habituelle. En cas de litige, les juridictions compétentes sont [[À CONFIRMER : juridictions]].
+Toute réclamation doit être adressée à [[À CONFIRMER : e-mail du support]] ou via le [formulaire de contact](/contact). Le consommateur peut recourir gratuitement à un médiateur de la consommation : [[À CONFIRMER : médiateur de la consommation]].
 
-## Article 15 — Modification des CGV
+Le contrat est soumis au droit suivant : [[À CONFIRMER : droit applicable]], sans priver le consommateur des protections impératives de son lieu de résidence habituelle. Les juridictions compétentes sont : [[À CONFIRMER : juridictions compétentes]].
 
-Le Vendeur peut modifier les présentes CGV. Les conditions applicables à une commande sont celles acceptées et enregistrées au moment de cette commande. La version en vigueur est identifiée par sa date.
+## 14. Modification des CGV
 
-## Article 16 — Langue et acceptation
+L'éditeur peut modifier ces CGV à tout moment. Les conditions applicables à une commande sont celles acceptées et enregistrées au moment de cette commande.
 
-Les présentes CGV sont rédigées en français. Le client reconnaît les avoir lues et acceptées avant paiement. En cas de version traduite, la version française prévaut pour les relations avec le Vendeur, sans priver le consommateur des protections impératives applicables : [[À CONFIRMER : langues et version faisant foi]].
+## 15. Langue et acceptation
+
+Les présentes CGV sont rédigées en français. Le client reconnaît les avoir lues et acceptées avant paiement.

@@ -131,7 +131,7 @@ export function homePage({ destinations, searchParams, user }) {
         </details>
         <details class="faq">
           <summary>Comment fonctionnent les remboursements ?</summary>
-          <p>La politique complète est disponible dans la page <a href="/legal/remboursement">Remboursement et annulation</a>. Une eSIM déjà installée ou activée peut ne plus être remboursable ; les conditions définitives dépendent aussi du fournisseur.</p>
+          <p>La politique complète est disponible dans la page <a href="/legal/remboursement">Politique de remboursement</a>. Une eSIM déjà installée ou activée peut ne plus être remboursable ; les conditions définitives dépendent aussi du fournisseur.</p>
         </details>
         <div class="cta-band">
           <div>

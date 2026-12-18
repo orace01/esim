@@ -173,3 +173,17 @@ Tenir ce journal à jour pour permettre la reprise après interruption. Chaque e
   - `app/public/app.js` : ouverture/fermeture au clic, fermeture par Échap (focus rendu au bouton), clic extérieur, clic sur un lien, et au retour en largeur desktop.
   - `app/tests/e2e.py` : vérifications mobile ajoutées (menu fermé par défaut, ouverture, visibilité des liens, confinement dans l'écran, fermeture Échap).
 - **Vérifié** : `npm test` 18 pass / 0 fail ; `python3 app/tests/e2e.py` OK (parcours complet, menu mobile ouvert/fermé et déconnexion depuis le menu) ; contrôle Playwright local à 390 px et 320 px (invité et connecté) : pas de débordement horizontal, panneau contenu dans l'écran, liens/boutons visibles, Échap et clic extérieur ferment le menu, déconnexion depuis le menu opérationnelle ; desktop 1280 px et 900 px inchangé (bouton masqué, menu horizontal).
+
+---
+
+## 2026-12-18 — Réécriture des documents juridiques (style concis)
+
+- **Demande propriétaire** : pour les mentions légales et les autres documents, s'inspirer de la rédaction de numerovirtuelsms.com ; le nom d'entreprise et l'e-mail du support seront fournis plus tard.
+- **Fait** :
+  - Réécriture des 7 documents de `app/legal/` dans un style court et opérationnel (phrases directes, listes « En bref », sans tableaux ni jargon), avec des formulations originales adaptées à TrekSIM (eSIM data, commande invité, QR/LPA, mode démo) ; aucun texte copié du site de référence.
+  - Placeholders priorisés et uniformisés : `[[À CONFIRMER : nom de l'entreprise]]` (4 occurrences) et `[[À CONFIRMER : e-mail du support]]` (11 occurrences), complétés par les seuls faits juridiques réellement inconnus (identité, TVA, rétractation, droit applicable, médiateur, durées, transferts).
+  - Volume ramené de 391 à 358 lignes ; placeholders de 71 à 55 occurrences (30 formulations distinctes).
+  - `app/src/app.js` et `app/src/web/views/public.js` : libellé « Politique de remboursement » harmonisé.
+  - `docs/saas/legal-document-register.md`, `docs/saas/checklist-readiness.md` et `docs/seo/handoff-produit.md` mis à jour.
+- **Vérifié** : `npm test` 18 pass / 0 fail ; rendu Markdown des 7 fichiers contrôlé (titres, listes, liens, placeholders surlignés, aucun résidu Markdown).
+- **Statut** : brouillons toujours à valider juridiquement ; remplacer nom d'entreprise et e-mail du support dès réception.

@@ -1,55 +1,45 @@
 # Mentions légales
 
-**Version de travail du 18 décembre 2026 — document non publié, à valider par un professionnel du droit avant mise en ligne.**
+Dernière mise à jour : 18 décembre 2026
 
-## 1. Éditeur du site
+## Éditeur du site
 
-Le site TrekSIM (nom de travail) est édité par :
+- Éditeur : [[À CONFIRMER : nom de l'entreprise]]
+- Forme juridique, capital et immatriculation : [[À CONFIRMER : forme juridique, capital, RCS/SIREN ou numéro d'entreprise]]
+- Siège social : [[À CONFIRMER : adresse du siège]]
+- Pays d'établissement : [[À CONFIRMER : pays d'établissement]]
+- TVA intracommunautaire : [[À CONFIRMER : numéro de TVA ou mention « non assujetti »]]
+- Contact : [[À CONFIRMER : e-mail du support]]
+- Directeur de la publication : [[À CONFIRMER : nom et qualité du responsable de la publication]]
 
-- **Raison sociale** : [[À CONFIRMER : dénomination légale de l'éditeur]]
-- **Forme juridique et capital social** : [[À CONFIRMER : forme juridique, montant du capital]]
-- **Immatriculation** : [[À CONFIRMER : RCS / SIREN / numéro d'entreprise et ville]]
-- **Siège social** : [[À CONFIRMER : adresse complète]]
-- **Numéro de TVA intracommunautaire** : [[À CONFIRMER : numéro ou mention « non assujetti »]]
-- **Contact** : [[À CONFIRMER : adresse e-mail professionnelle de contact]]
-- **Directeur de la publication** : [[À CONFIRMER : nom et qualité du responsable de la publication]]
+## Hébergement
 
-## 2. Hébergement
+Le site est hébergé par Vercel Inc., 440 N Barranca Ave #4133, Covina, CA 91723, États-Unis.
 
-Le site et la base de données sont hébergés par :
+## Objet du service
 
-- **Hébergeur** : [[À CONFIRMER : nom, raison sociale, adresse et téléphone de l'hébergeur]]
-- **Localisation d'hébergement** : [[À CONFIRMER : pays et région des serveurs]]
+TrekSIM (nom de travail) est une boutique en ligne de forfaits de données mobiles au format eSIM pour les voyageurs. Le site permet de choisir une destination, commander et payer un forfait, recevoir et installer son eSIM, suivre sa commande et contacter le support. Les forfaits sont fournis par des opérateurs partenaires.
 
-## 3. Objet du service
+Tant que le site fonctionne en mode démonstration, les offres, prix, eSIM et paiements sont simulés : aucune vente réelle n'est conclue.
 
-TrekSIM propose une interface de vente en ligne de forfaits de données mobiles internationaux au format eSIM. Les forfaits sont fournis par des opérateurs ou agrégateurs partenaires. Le site sert également d'espace de suivi de commande, de support et de gestion des demandes liées aux commandes.
+## Propriété intellectuelle
 
-Tant que les mentions ci-dessus ne sont pas complétées et validées, le site fonctionne en mode de démonstration : les offres, prix, eSIM et paiements sont simulés et aucune vente réelle n'est conclue.
+Les textes, visuels, interfaces et code du site sont protégés par le droit de la propriété intellectuelle. Toute reproduction ou réutilisation sans autorisation est interdite, hors exceptions légales. Les marques et logos de tiers restent la propriété de leurs titulaires.
 
-## 4. Propriété intellectuelle
+## Responsabilité
 
-Les textes, éléments graphiques, interfaces, code et bases de données du site sont protégés par les droits de propriété intellectuelle applicables. Toute reproduction, représentation ou réutilisation non autorisée est interdite, hors exceptions légales. Les marques et logos de tiers appartiennent à leurs titulaires respectifs ; leur mention éventuelle ne implique aucun partenariat autre que celui indiqué.
+Les informations sur les destinations, la couverture réseau et la compatibilité des appareils sont indicatives. Vérifiez que votre téléphone est compatible eSIM et désimlocké avant d'acheter. Les limites de responsabilité applicables aux consommateurs sont précisées dans les [conditions générales de vente](/legal/cgv).
 
-## 5. Liens et services tiers
+## Données personnelles et cookies
 
-Le site peut recourir à des prestataires de paiement, d'hébergement, d'e-mail ou de télécommunications. Les conditions d'utilisation de ces services tiers s'appliquent à leurs prestations. Les liens externes éventuels ne sauraient engager la responsabilité de l'éditeur quant à leur contenu.
+Voir la [politique de confidentialité](/legal/confidentialite) et la [politique cookies](/legal/cookies).
 
-## 6. Responsabilité
+## Droit applicable et litiges
 
-L'éditeur s'efforce d'assurer l'exactitude des informations publiées, sans garantir l'absence d'erreur ou d'interruption. Les informations relatives aux destinations, à la couverture réseau et à la compatibilité des appareils sont indicatives et doivent être vérifiées avant l'achat. Les limitations de responsabilité applicables aux consommateurs sont précisées dans les conditions générales de vente et ne privent pas le consommateur de ses droits légaux impératifs.
+- Droit applicable : [[À CONFIRMER : droit applicable]]
+- Médiateur de la consommation : [[À CONFIRMER : médiateur de la consommation]]
+- Juridictions compétentes : [[À CONFIRMER : juridictions compétentes]]
 
-## 7. Données personnelles et cookies
+## Contact
 
-Les traitements de données personnelles sont décrits dans la [politique de confidentialité](/legal/confidentialite) et la [politique cookies](/legal/cookies).
-
-## 8. Droit applicable et règlement des litiges
-
-- **Droit applicable** : [[À CONFIRMER : droit de l'État d'établissement de l'éditeur, sans priver le consommateur des protections impératives de sa résidence]]
-- **Juridiction compétente** : [[À CONFIRMER : juridictions compétentes et règles applicables aux consommateurs]]
-- **Médiation de la consommation** : [[À CONFIRMER : coordonnées du médiateur de la consommation compétent ou mention applicable]]
-- **Plateforme de règlement en ligne des litiges** : [[À CONFIRMER : mention et lien applicables]]
-
-## 9. Contact
-
-Pour toute question relative aux mentions légales : [[À CONFIRMER : adresse e-mail professionnelle]]. Vous pouvez aussi utiliser le [formulaire de support](/contact).
+Pour toute question : [[À CONFIRMER : e-mail du support]] ou le [formulaire de contact](/contact).

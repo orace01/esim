@@ -26,7 +26,7 @@ const LEGAL_DOCS = {
   cgv: 'Conditions générales de vente',
   confidentialite: 'Politique de confidentialité',
   cookies: 'Politique cookies',
-  remboursement: 'Remboursement et annulation',
+  remboursement: 'Politique de remboursement',
   'usage-acceptable': 'Politique d’usage acceptable',
   dpa: 'Accord de traitement des données (DPA)',
 };
