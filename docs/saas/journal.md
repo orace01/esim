@@ -187,3 +187,4 @@ Tenir ce journal à jour pour permettre la reprise après interruption. Chaque e
   - `docs/saas/legal-document-register.md`, `docs/saas/checklist-readiness.md` et `docs/seo/handoff-produit.md` mis à jour.
 - **Vérifié** : `npm test` 18 pass / 0 fail ; rendu Markdown des 7 fichiers contrôlé (titres, listes, liens, placeholders surlignés, aucun résidu Markdown).
 - **Statut** : brouillons toujours à valider juridiquement ; remplacer nom d'entreprise et e-mail du support dès réception.
+- **Correctif rendu** : suppression du `h1` Markdown en double sur `/legal/*` (titre conservé une seule fois depuis le gabarit) et test d'intégration ajouté (un seul `h1` par page légale).

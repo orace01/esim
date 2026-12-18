@@ -669,7 +669,7 @@ export function createApp({ config, db, supplier, paymentProvider, logger: log =
       h.render({
         title,
         description: `${title} — TrekSIM (version de travail).`,
-        content: legalPage({ title, html: renderMarkdown(markdown) }),
+        content: legalPage({ title, html: renderMarkdown(markdown.replace(/^\s*#\s+[^\n]*\n+/, '')) }),
         bodyClass: 'legal-page',
       });
       return;

@@ -80,6 +80,7 @@ test('pages publiques, en-têtes de sécurité et documents juridiques', async (
     const legal = await client.get(`/legal/${slug}`);
     assert.equal(legal.status, 200, `/legal/${slug}`);
     assert.match(legal.text, /Version de travail/);
+    assert.equal((legal.text.match(/<h1[\s>]/g) || []).length, 1, `/legal/${slug} doit avoir un seul h1`);
   }
   const cgv = await client.get('/legal/cgv');
   assert.match(cgv.text, /<mark class="placeholder">\[\[À CONFIRMER/);
