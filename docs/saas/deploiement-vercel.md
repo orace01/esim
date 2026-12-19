@@ -37,8 +37,9 @@ Valeurs stockées comme secrets Vercel, jamais dans le dépôt :
 | `TRUST_PROXY` | `1` (nécessaire derrière le proxy Vercel pour IP/client et CSRF) |
 | `MEPAYE_API_KEY` | clé live `mp_live_` ajoutée le 19 déc. 2026 (secret masqué, à renouveler) |
 | `MEPAYE_BASE_URL` | `https://mepaye.com` |
+| `MEPAYE_WEBHOOK_SECRET` | secret HMAC du webhook ajouté le 19 déc. 2026 (masqué, à renouveler) |
 
-**MePAYE (code déployé, paiement non actif sur la démo)** : l'adaptateur et le webhook `POST /api/webhooks/mepaye` sont dans le déploiement, et un webhook MePAYE a été créé vers l'URL actuelle de la démo (`https://esim-gamma-drab.vercel.app/api/webhooks/mepaye`) avec `payment.succeeded` et `payment.failed`, **à remplacer par l'URL du domaine de production définitif**. Sur la démo, `PAYMENT_PROVIDER` reste `fixture`, `MEPAYE_WEBHOOK_SECRET` n'est pas configuré et `APP_ENV=demo` : `/api/webhooks/mepaye` répond donc `404` et aucun paiement réel n'est traité. Pour activer MePAYE en production, il faudra le domaine définitif (HTTPS), la boutique en EUR, le KYC, le secret webhook (`MEPAYE_WEBHOOK_SECRET`), puis `PAYMENT_PROVIDER=mepaye` et `APP_ENV=production` avec un catalogue et un fournisseur eSIM réels et une base persistante.
+**MePAYE (code déployé, paiement non actif sur la démo)** : l'adaptateur et le webhook `POST /api/webhooks/mepaye` sont dans le déploiement, et un webhook MePAYE a été créé vers l'URL actuelle de la démo (`https://esim-gamma-drab.vercel.app/api/webhooks/mepaye`) avec `payment.succeeded` et `payment.failed`, **à remplacer par l'URL du domaine de production définitif**. Sur la démo, `PAYMENT_PROVIDER` reste `fixture` et `APP_ENV=demo` : `/api/webhooks/mepaye` répond donc `404` et aucun paiement réel n'est traité, même si `MEPAYE_API_KEY` et `MEPAYE_WEBHOOK_SECRET` sont présents. Pour activer MePAYE en production, il faudra le domaine définitif (HTTPS), la boutique en EUR, le KYC, puis `PAYMENT_PROVIDER=mepaye` et `APP_ENV=production` avec un catalogue et un fournisseur eSIM réels et une base persistante.
 
 ## Vérifications effectuées sur l'URL publique
 
