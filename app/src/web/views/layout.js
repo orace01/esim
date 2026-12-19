@@ -30,7 +30,7 @@ export function layout({ title, description = '', user = null, csrfToken = '', d
   ${demoCatalog ? `<div class="demo-ribbon" role="status">${escapeHtml(t('demo_ribbon'))}</div>` : ''}
   <header class="site-header" data-site-header>
     <div class="container header-inner">
-      <a class="brand" href="/" aria-label="TrekSIM, accueil">
+      <a class="brand" href="/" aria-label="${escapeHtml(t('brand_home_label'))}">
         <span class="brand-mark" aria-hidden="true">T</span>
         <span>Trek<span>SIM</span></span>
       </a>

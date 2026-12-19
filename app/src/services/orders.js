@@ -12,19 +12,52 @@ function foldSearch(value) {
   return String(value ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 }
 
+// B-12 : sélection curatoriale déterministe (ordre d'affichage « populaires »).
+// Slugs primaires au sens du registre B-07, vérifiés présents dans le sitemap
+// en ligne le 2026-12-19 ; `europe-30-areas` est la primaire provisoire de la
+// grappe C1 en attendant la vérification des couvertures. Un slug absent de la
+// base est simplement ignoré ; le repli conserve l'ordre SQL existant.
+export const CURATED_DESTINATION_SLUGS = Object.freeze([
+  'japon',
+  'etats-unis',
+  'france',
+  'espagne',
+  'italie',
+  'thailande',
+  'maroc',
+  'canada',
+  'turquie',
+  'royaume-uni',
+  'portugal',
+  'europe-30-areas',
+]);
+
+export function sortDestinationsByCuratedSelection(rows) {
+  const rank = new Map(CURATED_DESTINATION_SLUGS.map((slug, index) => [slug, index]));
+  return rows
+    .map((row, index) => ({ row, index }))
+    .sort((a, b) => {
+      const rankA = rank.get(a.row.slug) ?? Number.MAX_SAFE_INTEGER;
+      const rankB = rank.get(b.row.slug) ?? Number.MAX_SAFE_INTEGER;
+      return (rankA - rankB) || (a.index - b.index);
+    })
+    .map(({ row }) => row);
+}
+
 export function listDestinations(db, { includeInactive = false, region = '' } = {}) {
   const clauses = [];
   const params = [];
   if (!includeInactive) clauses.push('d.is_active = 1');
   if (region) { clauses.push('d.region = ?'); params.push(String(region)); }
   const where = clauses.length ? `WHERE ${clauses.join(' AND ')}` : '';
-  return db.prepare(`
+  const rows = db.prepare(`
     SELECT d.*,
       (SELECT MIN(p.sale_price_cents) FROM packages p WHERE p.destination_id = d.id AND p.is_active = 1) AS from_price_cents,
       (SELECT COUNT(*) FROM packages p WHERE p.destination_id = d.id AND p.is_active = 1) AS package_count
     FROM destinations d ${where}
     ORDER BY d.is_popular DESC, d.name_fr ASC
   `).all(...params);
+  return sortDestinationsByCuratedSelection(rows);
 }
 
 export function listDestinationRegions(db) {

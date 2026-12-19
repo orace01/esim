@@ -212,7 +212,7 @@ export function destinationPage({ destination, packages, relatedDestinations = [
   ${structuredDataScript({ destination, packages, ui, baseUrl })}
   <section class="country-hero">
     <div class="container">
-      <nav class="breadcrumb" aria-label="Fil d’Ariane"><a href="/">${escapeHtml(ui.t('breadcrumb_home'))}</a><span aria-hidden="true">/</span><a href="/destinations">${escapeHtml(ui.t('breadcrumb_destinations'))}</a><span aria-hidden="true">/</span><span aria-current="page">${countryName}</span></nav>
+      <nav class="breadcrumb" aria-label="${escapeHtml(ui.t('breadcrumb_label'))}"><a href="/">${escapeHtml(ui.t('breadcrumb_home'))}</a><span aria-hidden="true">/</span><a href="/destinations">${escapeHtml(ui.t('breadcrumb_destinations'))}</a><span aria-hidden="true">/</span><span aria-current="page">${countryName}</span></nav>
       <div class="country-hero-panel">
         <div class="country-hero-copy">
           <div class="country-hero-badges">
@@ -248,7 +248,7 @@ export function destinationPage({ destination, packages, relatedDestinations = [
     </div>
   </section>
 
-  <nav class="country-anchor-nav" aria-label="Sur cette page">
+  <nav class="country-anchor-nav" aria-label="${escapeHtml(ui.t('on_this_page'))}">
     <div class="container country-anchor-inner">
       <a href="#forfaits">${escapeHtml(ui.t('plans_anchor'))}</a>
       <a href="#installation">${escapeHtml(ui.t('installation_anchor'))}</a>
