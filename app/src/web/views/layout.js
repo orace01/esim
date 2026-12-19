@@ -19,7 +19,7 @@ export function layout({ title, description = '', user = null, csrfToken = '', d
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>${escapeHtml(title)} — TrekSIM</title>
-  <meta name="description" content="${escapeHtml(description || 'Forfaits eSIM data pour voyager : choisissez votre destination, payez en ligne et recevez votre QR code.')}">
+  <meta name="description" content="${escapeHtml(description || t('meta_fallback'))}">
   ${robotsContent ? `<meta name="robots" content="${escapeHtml(robotsContent)}">` : ''}
   ${canonical ? `<link rel="canonical" href="${escapeHtml(canonical)}">` : ''}
   <link rel="stylesheet" href="/static/styles.css?v=${CSS_VERSION}">

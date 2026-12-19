@@ -86,8 +86,9 @@ test('canonical et robots par gabarit public ; aucune canonical sur le privé', 
   assert.doesNotMatch(sorted.text, /name="robots"/);
 
   const region = await client.get('/destinations?region=Europe');
-  assert.match(region.text, /<link rel="canonical" href="[^"]*\/destinations\?region=Europe">/);
-  assert.doesNotMatch(region.text, /name="robots"/);
+  assert.match(region.text, /<link rel="canonical" href="[^"]*\/destinations">/);
+  assert.match(region.text, /<meta name="robots" content="noindex, follow">/);
+  assert.doesNotMatch(region.text, /rel="canonical" href="[^"]*\?region=/);
 
   const search = await client.get('/destinations?q=Japon');
   assert.match(search.text, /<meta name="robots" content="noindex, follow">/);

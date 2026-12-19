@@ -5,8 +5,8 @@ import QRCode from 'qrcode';
 import QRCodeCore from 'qrcode/lib/core/qrcode.js';
 import SvgTag from 'qrcode/lib/renderer/svg-tag.js';
 import { APP_ROOT, COOKIE_CSRF, COOKIE_CURRENCY, COOKIE_LANG, COOKIE_SESSION, TERMS_VERSION } from './config.js';
-import { resolveLang, translate, translateTitle } from './lib/i18n.js';
-import { CURRENCIES, getFxRates, resolveCurrency } from './lib/currencies.js';
+import { fill, resolveLang, translate, translateTitle } from './lib/i18n.js';
+import { CURRENCIES, formatMoneyFromEur, getFxRates, resolveCurrency } from './lib/currencies.js';
 import { audit, getSetting, newId, nowIso, tx } from './db.js';
 import { randomToken, sha256Hex, timingSafeEqualStr } from './lib/crypto.js';
 import { logger } from './lib/logger.js';
@@ -668,11 +668,14 @@ export function createApp({ config, db, supplier, paymentProvider, logger: log =
 
     // ---------- Home ----------
     if (method === 'GET' && pathname === '/') {
+      const homeDestinations = listDestinations(db);
+      const homeRegions = listDestinationRegions(db);
+      const homeCount = homeRegions.reduce((sum, region) => sum + Number(region.count || 0), 0) || homeDestinations.length;
       h.render({
-        title: 'eSIM de voyage et forfaits data internationaux',
-        description: 'TrekSIM : forfaits eSIM data pour vos voyages. Choisissez une destination, payez en ligne et recevez votre QR code d’installation.',
+        title: fill(ctx.ui.t('title_home'), {}),
+        description: fill(ctx.ui.t('meta_home'), { count: homeCount }),
         canonical: absoluteAppUrl(config, '/'),
-        content: homePage({ destinations: listDestinations(db), regions: listDestinationRegions(db), searchParams: query, user: ctx.user, ui: ctx.ui }),
+        content: homePage({ destinations: homeDestinations, regions: homeRegions, searchParams: query, user: ctx.user, ui: ctx.ui }),
       });
       return;
     }
@@ -695,14 +698,18 @@ export function createApp({ config, db, supplier, paymentProvider, logger: log =
       }
       const total = regions.reduce((sum, r) => sum + Number(r.count || 0), 0);
       h.render({
-        title: q ? `Destinations eSIM — recherche « ${q} »` : region ? `Destinations eSIM — ${region}` : 'Destinations eSIM',
-        description: 'Trouvez votre forfait eSIM data parmi nos destinations : Europe, Asie, Afrique, Moyen-Orient, Amériques, Caraïbes et Océanie.',
-        canonical: q
-          ? absoluteAppUrl(config, '/destinations')
+        title: q
+          ? fill(ctx.ui.t('title_destinations_search'), { query: q })
           : region
-            ? absoluteAppUrl(config, `/destinations?region=${encodeURIComponent(region)}`)
-            : absoluteAppUrl(config, '/destinations'),
-        robots: q ? 'noindex, follow' : '',
+            ? fill(ctx.ui.t('title_destinations_region'), { region })
+            : ctx.ui.t('title_destinations'),
+        description: q
+          ? fill(ctx.ui.t('meta_destinations_search'), { count: destinations.length, query: q })
+          : region
+            ? fill(ctx.ui.t('meta_destinations_region'), { count: destinations.length, region })
+            : fill(ctx.ui.t('meta_destinations'), { count: total }),
+        canonical: absoluteAppUrl(config, '/destinations'),
+        robots: q || region ? 'noindex, follow' : '',
         content: destinationsPage({ destinations, total, regions, region, query: q, sort, user: ctx.user, searchParams: query, ui: ctx.ui }),
       });
       return;
@@ -720,11 +727,30 @@ export function createApp({ config, db, supplier, paymentProvider, logger: log =
       const relatedDestinations = listDestinations(db, destination.region ? { region: destination.region } : {})
         .filter((item) => item.id !== destination.id)
         .slice(0, 6);
+      const displayName = ctx.ui.lang === 'en' ? (destination.name_en || destination.name_fr) : destination.name_fr;
+      let metaDescription;
+      if (!packages.length) {
+        metaDescription = fill(ctx.ui.t('meta_destination_no_offer'), { name: displayName });
+      } else {
+        const fromPriceCents = Math.min(...packages.map((pkg) => Number(pkg.sale_price_cents)));
+        const validityDays = packages.map((pkg) => Number(pkg.validity_days)).filter((day) => day > 0);
+        const validity = !validityDays.length
+          ? ctx.ui.t('validity_according')
+          : Math.min(...validityDays) === Math.max(...validityDays)
+            ? `${Math.min(...validityDays)} ${ctx.ui.t('days_word')}`
+            : fill(ctx.ui.t('validity_range'), { min: Math.min(...validityDays), max: Math.max(...validityDays) });
+        metaDescription = fill(ctx.ui.t('meta_destination'), {
+          name: displayName,
+          count: packages.length,
+          from: formatMoneyFromEur(fromPriceCents, ctx.ui),
+          validity,
+        });
+      }
       h.render({
-        title: `eSIM ${destination.name_fr} — forfaits data`,
-        description: `${destination.summary_fr} Comparez les forfaits data, la validité et les prix en euros pour votre voyage.`,
+        title: fill(ctx.ui.t('title_destination'), { name: displayName }),
+        description: metaDescription,
         canonical: absoluteAppUrl(config, `/esim/${encodeURIComponent(destination.slug)}`),
-        content: destinationPage({ destination, packages, relatedDestinations, searchParams: query, ui: ctx.ui }),
+        content: destinationPage({ destination, packages, relatedDestinations, searchParams: query, ui: ctx.ui, baseUrl: config.appUrl }),
         bodyClass: packages.length ? 'destination-page has-mobile-buy-bar' : 'destination-page',
       });
       return;

@@ -30,7 +30,7 @@ Exécuter les commandes, livrer les eSIM, gérer le support, sécuriser le site 
 
 Les données sont accessibles aux personnes habilitées de l'éditeur (support et administration) et aux prestataires suivants, pour les seuls besoins de leur mission :
 
-- **Hébergement** : Vercel Inc., États-Unis.
+- **Hébergement** : Cloudflare, Inc., États-Unis (site principal) ; relais technique du fournisseur eSIM hébergé par Vercel, États-Unis.
 - **Paiement** : le prestataire de paiement affiché au moment du paiement (Stripe en production ; paiement simulé en mode démonstration) : [[À CONFIRMER : prestataire de paiement activé]].
 - **Émission des eSIM** : notre fournisseur partenaire d'eSIM : [[À CONFIRMER : fournisseur eSIM et localisation]].
 - **E-mail transactionnel** : non configuré à ce jour : [[À CONFIRMER : service d'e-mail]].

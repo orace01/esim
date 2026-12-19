@@ -34,7 +34,7 @@ Mesures complémentaires à documenter avant mise en production : [[À CONFIRMER
 
 Le client autorise TrekSIM à recourir aux sous-traitants suivants :
 
-- **Hébergement** : Vercel Inc., États-Unis.
+- **Hébergement** : Cloudflare, Inc., États-Unis (site principal) ; relais technique du fournisseur eSIM hébergé par Vercel, États-Unis.
 - **Paiement** : prestataire de paiement : [[À CONFIRMER : prestataire de paiement activé]].
 - **Émission eSIM** : fournisseur partenaire : [[À CONFIRMER : fournisseur eSIM et localisation]].
 - **E-mail transactionnel** : non configuré : [[À CONFIRMER : service d'e-mail]].

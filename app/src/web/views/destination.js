@@ -1,4 +1,4 @@
-import { escapeHtml, noticeFromQuery } from '../html.js';
+import { escapeHtml, noticeFromQuery, safeJson } from '../html.js';
 import { translate, fill } from '../../lib/i18n.js';
 import { formatMoneyFromEur } from '../../lib/currencies.js';
 
@@ -62,7 +62,76 @@ function relatedCountryCard(destination, ui = DEFAULT_UI) {
   </a>`;
 }
 
-export function destinationPage({ destination, packages, relatedDestinations = [], searchParams, ui = DEFAULT_UI }) {
+function absoluteUrl(baseUrl, pathname) {
+  const base = String(baseUrl || '').replace(/\/+$/, '');
+  if (!base) return '';
+  return `${base}${String(pathname || '/').startsWith('/') ? pathname : `/${pathname}`}`;
+}
+
+export function buildDestinationStructuredData({ destination, packages = [], ui = DEFAULT_UI, baseUrl = '' }) {
+  const base = String(baseUrl || '').replace(/\/+$/, '');
+  if (!base || !destination?.slug) return null;
+  const pageUrl = absoluteUrl(base, `/esim/${encodeURIComponent(destination.slug)}`);
+  const displayName = ui.lang === 'en' ? (destination.name_en || destination.name_fr) : destination.name_fr;
+  const summary = ui.lang === 'en' ? (destination.summary_en || destination.summary_fr) : destination.summary_fr;
+
+  const offers = packages.map((pkg) => {
+    const offer = {
+      '@type': 'Offer',
+      name: `${dataLabel(pkg, ui)} — ${Number(pkg.validity_days)} ${ui.t('days_word')}`,
+      price: (Number(pkg.sale_price_cents || 0) / 100).toFixed(2),
+      priceCurrency: 'EUR',
+      availability: 'https://schema.org/InStock',
+      url: pageUrl,
+    };
+    if (pkg.sku) offer.sku = String(pkg.sku);
+    return offer;
+  });
+
+  const product = {
+    '@type': 'Product',
+    '@id': `${pageUrl}#product`,
+    name: `eSIM ${displayName}`,
+    url: pageUrl,
+  };
+  if (summary) product.description = String(summary);
+  if (destination.region) product.category = String(destination.region);
+  if (offers.length) product.offers = offers;
+
+  const breadcrumb = {
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: ui.t('breadcrumb_home'), item: absoluteUrl(base, '/') },
+      { '@type': 'ListItem', position: 2, name: ui.t('breadcrumb_destinations'), item: absoluteUrl(base, '/destinations') },
+      { '@type': 'ListItem', position: 3, name: displayName, item: pageUrl },
+    ],
+  };
+
+  const faqAnswer = (questionKey, answerText) => ({
+    '@type': 'Question',
+    name: ui.t(questionKey),
+    acceptedAnswer: { '@type': 'Answer', text: answerText },
+  });
+  const faq = {
+    '@type': 'FAQPage',
+    mainEntity: [
+      faqAnswer('faq1_q', ui.t('faq1_a')),
+      faqAnswer('faq2_q', ui.t('faq2_a')),
+      faqAnswer('faq3_q', ui.t('faq3_a')),
+      faqAnswer('faq4_q', `${ui.t('faq4_a_pre')}${ui.t('faq4_link')}.`),
+    ],
+  };
+
+  return { '@context': 'https://schema.org', '@graph': [product, breadcrumb, faq] };
+}
+
+function structuredDataScript({ destination, packages, ui, baseUrl }) {
+  const data = buildDestinationStructuredData({ destination, packages, ui, baseUrl });
+  if (!data) return '';
+  return `<script type="application/ld+json">${safeJson(data)}</script>`;
+}
+
+export function destinationPage({ destination, packages, relatedDestinations = [], searchParams, ui = DEFAULT_UI, baseUrl = '' }) {
   const { notice, error } = noticeFromQuery(searchParams || new URLSearchParams(), ui.lang);
   const displayName = ui.lang === 'en' ? (destination.name_en || destination.name_fr) : destination.name_fr;
   const countryName = escapeHtml(displayName);
@@ -140,6 +209,7 @@ export function destinationPage({ destination, packages, relatedDestinations = [
     </div>` : `<div class="empty-state"><h2>${escapeHtml(ui.t('no_offer_title'))}</h2><p>${escapeHtml(ui.t('no_offer_text'))}</p><a class="btn btn-primary" href="/contact">${escapeHtml(ui.t('contact_support_btn'))}</a></div>`;
 
   return `
+  ${structuredDataScript({ destination, packages, ui, baseUrl })}
   <section class="country-hero">
     <div class="container">
       <nav class="breadcrumb" aria-label="Fil d’Ariane"><a href="/">${escapeHtml(ui.t('breadcrumb_home'))}</a><span aria-hidden="true">/</span><a href="/destinations">${escapeHtml(ui.t('breadcrumb_destinations'))}</a><span aria-hidden="true">/</span><span aria-current="page">${countryName}</span></nav>

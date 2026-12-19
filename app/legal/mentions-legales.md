@@ -14,7 +14,7 @@ Dernière mise à jour : 18 décembre 2026
 
 ## Hébergement
 
-Le site est hébergé par Vercel Inc., 440 N Barranca Ave #4133, Covina, CA 91723, États-Unis.
+Le site principal est hébergé par Cloudflare, Inc., États-Unis. Le relais technique du fournisseur eSIM est hébergé par Vercel, États-Unis.
 
 ## Objet du service
 
