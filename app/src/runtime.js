@@ -20,7 +20,6 @@ export function createRuntime({ autoSeedDemo = false } = {}) {
     if (
       autoSeedDemo &&
       !config.production &&
-      config.paymentProvider === 'fixture' &&
       config.supplierProvider === 'fixture'
     ) {
       const count = db.prepare('SELECT COUNT(*) AS n FROM destinations').get().n;
