@@ -76,3 +76,15 @@ test('site : switch langue EN et devise USD, commande en USD livrée en anglais'
     await ctx.close();
   }
 });
+
+test('sélecteur toujours visible, admin forcé en français sur /admin', async () => {
+  const { layout } = await import('../src/web/views/layout.js');
+  const admin = { email: 'boss@example.test', role: 'admin' };
+  const publique = layout({ title: 'Test', user: admin, lang: 'en', currency: 'USD', currentPath: '/', content: '' });
+  assert.match(publique, /pref-switcher/);
+  assert.match(publique, /<html lang="en">/);
+  assert.match(publique, /currency-select/);
+  const backoffice = layout({ title: 'Admin', user: admin, lang: 'en', currency: 'USD', currentPath: '/admin', content: '' });
+  assert.match(backoffice, /pref-switcher/);
+  assert.match(backoffice, /<html lang="fr">/);
+});

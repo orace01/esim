@@ -9,7 +9,7 @@ const JS_VERSION = ASSET_VERSIONS.js;
 export function layout({ title, description = '', user = null, csrfToken = '', demoCatalog = false, content = '', noindex = false, robots = '', canonical = '', bodyClass = '', lang = 'fr', currency = 'EUR', currentPath = '/' }) {
   const robotsContent = robots || (noindex ? 'noindex, nofollow' : '');
   const staff = user && (user.role === 'admin' || user.role === 'support');
-  const effectiveLang = staff ? 'fr' : (lang === 'en' ? 'en' : 'fr');
+  const effectiveLang = String(currentPath || '').startsWith('/admin') ? 'fr' : (lang === 'en' ? 'en' : 'fr');
   const t = (key) => translate(effectiveLang, key);
   const activeCurrency = resolveCurrency(currency);
   const next = encodeURIComponent(currentPath || '/');
@@ -38,16 +38,7 @@ export function layout({ title, description = '', user = null, csrfToken = '', d
         <span class="nav-toggle-icon" aria-hidden="true"><span></span><span></span><span></span></span>
         <span class="nav-toggle-label" data-nav-label>${escapeHtml(t('menu_word'))}</span>
       </button>
-      <div class="site-menu" id="site-menu" data-site-menu>
-        <nav class="main-nav" aria-label="Navigation principale">
-          <a href="/destinations">${escapeHtml(t('nav_destinations'))}</a>
-          <a href="/#comment-ca-marche">${escapeHtml(t('nav_how'))}</a>
-          <a href="/contact">${escapeHtml(t('nav_help'))}</a>
-          ${user ? `<a href="/compte">${escapeHtml(t('nav_account'))}</a>` : ''}
-          ${staff ? `<a href="/admin">${escapeHtml(t('nav_admin'))}</a>` : ''}
-        </nav>
-        <div class="header-actions">
-          ${!staff ? `<div class="pref-switcher">
+      <div class="pref-switcher">
             <span class="pref-lang" role="group" aria-label="${escapeHtml(t('language_label'))}">
               <a href="/langue/fr?next=${next}" class="pref-link${effectiveLang === 'fr' ? ' is-active' : ''}" aria-current="${effectiveLang === 'fr' ? 'true' : 'false'}">FR</a>
               <a href="/langue/en?next=${next}" class="pref-link${effectiveLang === 'en' ? ' is-active' : ''}" aria-current="${effectiveLang === 'en' ? 'true' : 'false'}">EN</a>
@@ -60,7 +51,16 @@ export function layout({ title, description = '', user = null, csrfToken = '', d
               </select>
               <noscript><button type="submit" class="btn btn-ghost btn-sm">OK</button></noscript>
             </form>
-          </div>` : ''}
+      </div>
+      <div class="site-menu" id="site-menu" data-site-menu>
+        <nav class="main-nav" aria-label="Navigation principale">
+          <a href="/destinations">${escapeHtml(t('nav_destinations'))}</a>
+          <a href="/#comment-ca-marche">${escapeHtml(t('nav_how'))}</a>
+          <a href="/contact">${escapeHtml(t('nav_help'))}</a>
+          ${user ? `<a href="/compte">${escapeHtml(t('nav_account'))}</a>` : ''}
+          ${staff ? `<a href="/admin">${escapeHtml(t('nav_admin'))}</a>` : ''}
+        </nav>
+        <div class="header-actions">
           ${user
             ? `<span class="user-chip" title="${escapeHtml(user.email)}">${escapeHtml(user.email.split('@')[0])}</span>
                <form method="post" action="/deconnexion" class="inline-form">
