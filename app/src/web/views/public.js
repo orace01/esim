@@ -9,6 +9,7 @@ function alerts({ notice, error }) {
 
 const ICONS = {
   search: '<svg class="icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.2-3.2"></path></svg>',
+  check: '<svg class="icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4 4L19 6"></path></svg>',
   globe: '<svg class="icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3Z"></path></svg>',
   arrow: '<svg class="icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>',
 };
@@ -70,6 +71,7 @@ export function homePage({ destinations, regions = [], searchParams, user }) {
         <span class="small muted">Populaires :</span>
         ${quick.map((d) => `<a class="chip" href="/esim/${escapeHtml(d.slug)}">${escapeHtml(d.name_fr)}</a>`).join('')}
       </div>
+      <p class="hero-guarantee">${ICONS.check}<span>Remboursement intégral si votre eSIM ne peut pas être livrée.</span></p>
     </div>
   </section>
 
@@ -144,7 +146,7 @@ export function homePage({ destinations, regions = [], searchParams, user }) {
         </details>
         <details class="faq">
           <summary>Et les remboursements ?</summary>
-          <p>Consultez la <a href="/legal/remboursement">politique de remboursement</a>. Une eSIM installée ou activée peut ne plus être remboursable.</p>
+          <p>Remboursement intégral si votre eSIM ne peut pas être livrée. Consultez la <a href="/legal/remboursement">politique de remboursement</a>.</p>
         </details>
         <div class="cta-band">
           <div>

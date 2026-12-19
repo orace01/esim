@@ -123,6 +123,9 @@ export function destinationPage({ destination, packages, relatedDestinations = [
         <p class="order-per-go small muted" data-summary-per-go>${escapeHtml(pricePerGo(selected))}</p>
         <button class="btn btn-primary btn-block btn-lg order-submit" type="submit" form="country-package-form" data-plan-submit>Choisir cette offre ${ICONS.arrow}</button>
         <p class="order-next-step small muted">Vous vérifierez votre commande avant le paiement.</p>
+        <ul class="order-reassurance">
+          <li>${ICONS.check}<span>Remboursement intégral si l’eSIM ne peut pas être livrée.</span></li>
+        </ul>
         ${selected.is_demo ? '<p class="order-demo-note" data-summary-demo>Démonstration : aucun débit réel, aucune connectivité réelle.</p>' : '<p class="order-demo-note" data-summary-demo hidden>Démonstration : aucun débit réel, aucune connectivité réelle.</p>'}
       </aside>
     </div>` : '<div class="empty-state"><h2>Aucune offre disponible</h2><p>Cette destination n’a pas encore de forfait.</p><a class="btn btn-primary" href="/contact">Contacter le support</a></div>';
@@ -257,7 +260,7 @@ export function destinationPage({ destination, packages, relatedDestinations = [
         </details>
         <details class="faq">
           <summary>Et les remboursements ?</summary>
-          <p>Consultez la <a href="/legal/remboursement">politique de remboursement</a>. Une eSIM installée ou activée peut ne plus être remboursable.</p>
+          <p>Remboursement intégral si votre eSIM ne peut pas être livrée. Consultez la <a href="/legal/remboursement">politique de remboursement</a>.</p>
         </details>
         <p class="small">Une autre question ? <a href="/contact">Contacter le support</a></p>
       </div>

@@ -226,6 +226,14 @@ code {
 }
 .hero-facts li { display: inline-flex; align-items: center; gap: 0.4rem; }
 .hero-facts .icon { color: var(--brand); width: 18px; height: 18px; }
+.hero-guarantee {
+  position: relative; z-index: 1;
+  display: flex; align-items: center; justify-content: center; gap: 0.4rem;
+  width: fit-content; max-width: 100%; margin: 1.05rem auto 0; padding: 0.45rem 0.9rem;
+  border-radius: 14px; background: rgba(230, 244, 236, 0.9); border: 1px solid #b5dfc7;
+  color: #0d4f31; font-size: 0.82rem; font-weight: 650; line-height: 1.35; text-align: center;
+}
+.hero-guarantee .icon { width: 17px; height: 17px; color: #146c43; }
 
 /* ---------- Sections et grandes feuilles blanches ---------- */
 
