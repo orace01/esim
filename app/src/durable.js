@@ -27,6 +27,7 @@ export class TrekSimDO {
     this.env = env;
     this.runtime = null;
     this.initError = null;
+    this.catalogSyncPromise = null;
   }
 
   ensureRuntime() {
@@ -61,6 +62,26 @@ export class TrekSimDO {
       this.initError = error;
       throw error;
     }
+  }
+
+  async ensureCatalog(rt) {
+    if (rt.config.supplierProvider !== 'echoroam' || !rt.config.echoroamApiKey) return;
+    const count = rt.db.prepare('SELECT COUNT(*) AS n FROM destinations').get().n;
+    if (count > 0) return;
+    if (!this.catalogSyncPromise) {
+      this.catalogSyncPromise = (async () => {
+        try {
+          const fxMicros = Number(rt.db.prepare("SELECT value FROM settings WHERE key = 'fx_usd_eur_micros'").get()?.value || 920000);
+          const plans = await rt.supplier.fetchPlans();
+          const stats = syncEchoRoamCatalog(rt.db, plans, { fxUsdEur: fxMicros / 1_000_000 });
+          logger.info('catalog.echoroam_autosynced', { packages: stats.packagesAvailable, destinations: stats.destinations });
+        } catch (error) {
+          logger.error('catalog.echoroam_autosync_failed', { code: error?.code || 'SYNC_FAILED' });
+          this.catalogSyncPromise = null;
+        }
+      })();
+    }
+    await this.catalogSyncPromise;
   }
 
   async handleBootstrap(request) {
@@ -137,6 +158,7 @@ export class TrekSimDO {
         }
       }
       const rt = this.ensureRuntime();
+      await this.ensureCatalog(rt);
       return await handleFetchRequest(rt.app, request);
     } catch (error) {
       logger.error('worker.request_failed', { path: url.pathname, code: error?.code || error?.name || 'ERROR' });
