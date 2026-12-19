@@ -53,6 +53,8 @@ export function loadConfig(env = process.env) {
     airaloBaseUrl: (env.AIRALO_BASE_URL || 'https://partners-api.airalo.com').replace(/\/$/, ''),
     airaloBrandSettingsName: env.AIRALO_BRAND_SETTINGS_NAME || '',
     airaloLanguage: env.AIRALO_LANGUAGE || 'fr',
+    yesimApiToken: env.YESIM_API_TOKEN || '',
+    yesimBaseUrl: (env.YESIM_BASE_URL || 'https://partners-api.yesim.biz').replace(/\/$/, ''),
     supportEmail: env.SUPPORT_EMAIL || '',
     legalContactEmail: env.LEGAL_CONTACT_EMAIL || '',
   };
@@ -107,6 +109,22 @@ export function validateRuntimeConfig(config) {
   } else if (config.supplierProvider === 'airalo') {
     if (!config.airaloClientId || !config.airaloClientSecret) {
       errors.push('Airalo sélectionné mais AIRALO_CLIENT_ID ou AIRALO_CLIENT_SECRET manquant.');
+    }
+  } else if (config.supplierProvider === 'yesim') {
+    if (!config.yesimApiToken || /\s/.test(config.yesimApiToken)) {
+      errors.push('Yesim sélectionné mais YESIM_API_TOKEN manquant ou invalide.');
+    }
+    let baseValid = false;
+    try {
+      const parsed = new URL(config.yesimBaseUrl || '');
+      baseValid = parsed.protocol === 'http:' || parsed.protocol === 'https:';
+    } catch {
+      baseValid = false;
+    }
+    if (!baseValid) {
+      errors.push('YESIM_BASE_URL doit être une URL http(s) valide.');
+    } else if (config.production && !String(config.yesimBaseUrl).startsWith('https://')) {
+      errors.push('YESIM_BASE_URL doit être en HTTPS en production.');
     }
   } else {
     errors.push(`Fournisseur eSIM inconnu : ${config.supplierProvider}`);

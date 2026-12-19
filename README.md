@@ -36,7 +36,7 @@ npm run test:e2e             # parcours Chromium Playwright (serveur temporaire,
 
 `PAYMENT_PROVIDER=mepaye` active l'adaptateur production : création de paiement hébergé, webhook signé `/api/webhooks/mepaye`, vérification serveur avant livraison, synchronisation au retour client et reprise via `npm run sync:mepaye` (à planifier avec `npm run process-jobs`). Le remboursement automatique n'est pas proposé par l'API publique MePAYE : il s'effectue depuis le tableau de bord MePAYE.
 
-Variables : `MEPAYE_API_KEY` (clé `mp_live_`, KYC requis, boutique en EUR), `MEPAYE_WEBHOOK_SECRET`, `MEPAYE_BASE_URL` (défaut `https://mepaye.com`). Aucun secret n'est dans le dépôt ; sur Vercel Production, MePAYE est actif en live mais les eSIM restent simulées (`fixture`) et aucune vente n'est lancée.
+Variables : `MEPAYE_API_KEY` (clé `mp_live_`, KYC requis, boutique en EUR), `MEPAYE_WEBHOOK_SECRET`, `MEPAYE_BASE_URL` (défaut `https://mepaye.com`). Fournisseur eSIM : `SUPPLIER_PROVIDER=yesim` avec `YESIM_API_TOKEN` et `YESIM_BASE_URL=https://partners-api.yesim.biz`, puis `npm run sync:yesim` (ou `SUPPLIER_PROVIDER=airalo` avec `AIRALO_CLIENT_ID`/`AIRALO_CLIENT_SECRET` et `npm run sync:airalo`). Aucun secret n'est dans le dépôt ; sur Vercel Production, MePAYE est actif en live mais les eSIM restent simulées (`fixture`) et aucune vente n'est lancée.
 
 ## Git
 
@@ -46,7 +46,7 @@ Dépôt initialisé sur la branche `main`. Les secrets, bases SQLite locales, `n
 
 Une **démo publique** est en ligne sur https://esim-gamma-drab.vercel.app/ (projet Vercel `oraces-projects/esim`, Root Directory `app`, branche `main`). Elle tourne en mode démo (`APP_ENV=demo`, `SUPPLIER_PROVIDER=fixture` : eSIM et catalogue simulés) avec paiement MePAYE **live** activé et SQLite éphémère dans `/tmp` : les données peuvent disparaître entre instances/cold starts. Aucune vente n'est lancée : une commande sur cette démo serait payée en réel pour une eSIM simulée.
 
-**Le produit n'est toujours pas prêt pour une production réelle** (identité légale et textes à valider, compte et clés Airalo, persistance fiable, sauvegardes, supervision).
+**Le produit n'est toujours pas prêt pour une production réelle** (identité légale et textes à valider, jeton Yesim et catalogue réel synchronisé, persistance fiable, sauvegardes, supervision).
 
 Détails, variables configurées, vérifications et options de migration : [`docs/saas/deploiement-vercel.md`](docs/saas/deploiement-vercel.md).
 

@@ -1,6 +1,6 @@
 # Registre des accès et services
 
-> Mise à jour : 2026-12-18. Métadonnées non secrètes uniquement. **Aucun mot de passe, cookie, OTP, clé API, token ou secret dans ce fichier.**
+> Mise à jour : 2026-12-19. Métadonnées non secrètes uniquement. **Aucun mot de passe, cookie, OTP, clé API, token ou secret dans ce fichier.**
 > Aucun compte externe n'a été créé ni connecté : toutes les lignes externes sont `aucun compte`.
 
 ## Inventaire des services
@@ -18,7 +18,8 @@
 | Paiement (production cible) | Stripe (adaptateur codé) | `https://api.stripe.com` | — | — | — | production | — | Encaissement des commandes | aucun compte | — | — | 2026-12-18 | — | Ouvrir le compte marchand, activer les moyens de paiement, fournir `STRIPE_SECRET_KEY` et `STRIPE_WEBHOOK_SECRET` par canal sécurisé |
 | Paiement (retenu) | Mepaye | `https://mepaye.com/api/v1` | `pay.mepaye.com` | — | — | production | — | Encaissement des commandes | compte existant, webhook créé vers l'URL démo actuelle, clé API live dans Vercel | — | — | 2026-12-19 | — | Webhook MePAYE `https://esim-gamma-drab.vercel.app/api/webhooks/mepaye` (`payment.succeeded`, `payment.failed`) à basculer vers le domaine de production ; KYC et boutique EUR non vérifiés ; `MEPAYE_API_KEY`, `MEPAYE_BASE_URL` et `MEPAYE_WEBHOOK_SECRET` dans Vercel Production ; `PAYMENT_PROVIDER=mepaye` actif en live sur la démo avec eSIM `fixture` ; clé et secret exposés à renouveler ; aucune vente lancée ; documentation officielle consultée |
 | Paiement (développement) | `fixture` interne | `/demo-paiement/:ref` | local | — | — | développement uniquement | — | Tests sans débit | actif en dev (`ALLOW_FIXTURE_PAYMENTS=1`) | — | — | 2026-12-18 | — | Interdit en production (contrôlé par la config) |
-| Fournisseur eSIM (production cible) | Airalo Partners (adaptateur codé) | `https://partners-api.airalo.com` | — | — | — | production | non accordés (compte inexistant) | Catalogue et commandes eSIM | aucun compte | — | — | 2026-12-18 | — | Demander l'ouverture d'un compte partenaire, fournir `AIRALO_CLIENT_ID`/`AIRALO_CLIENT_SECRET`, autoriser un dépôt prépayé |
+| Fournisseur eSIM (production cible) | Yesim Partner API (adaptateur et synchro codés) | `https://partners-api.yesim.biz` | Yesim / core.yesim.biz | — | — | production | non accordés (jeton absent) | Catalogue et livraison eSIM | aucun jeton configuré ; aucun appel réel effectué | — | — | 2026-12-19 | — | Créer/ouvrir le compte partenaire Yesim, fournir `YESIM_API_TOKEN` par canal sécurisé, autoriser la synchronisation du catalogue et un test de commande ; prévoir le solde prépayé et son plafond |
+| Fournisseur eSIM (alternative) | Airalo Partners (adaptateur codé) | `https://partners-api.airalo.com` | — | — | — | production | non accordés (compte inexistant) | Catalogue et commandes eSIM | aucun compte | — | — | 2026-12-18 | — | Demander l'ouverture d'un compte partenaire, fournir `AIRALO_CLIENT_ID`/`AIRALO_CLIENT_SECRET`, autoriser un dépôt prépayé |
 | Fournisseur eSIM (alternatives évaluées) | eSIM Go, eSIM Access, MegaEsim | `docs.esim-go.com`, `docs.esimaccess.com`, `megaesim.com` | — | — | — | évaluation | — | Comparaison fournisseurs | non contactés | — | — | 2026-12-18 | — | Décider du fournisseur retenu |
 | Fournisseur eSIM (développement) | `fixture` interne | — | local | — | — | développement uniquement | — | Livraison QR/LPA synthétique | actif en dev | — | — | 2026-12-18 | — | Interdit en production (contrôlé par la config) |
 | Analytics | aucun | — | — | — | — | — | — | — | non installé | — | — | 2026-12-18 | — | Décider d'un outil respectueux de la vie privée ou non |
@@ -32,7 +33,7 @@
 | Fournir l'identité légale, l'adresse et l'e-mail professionnel | Documents juridiques | Canal à convenir (ne pas mettre de secret ici) | avant revue juridique | en attente |
 | Choisir le nom définitif et réserver le domaine | Domaine / DNS | Interface du registrar | avant lancement | en attente |
 | Ouvrir le compte marchand et récupérer les clés | Stripe | Dashboard Stripe → Développeurs → Clés API / Webhooks | avant lancement | bloqué |
-| Créer le compte partenaire eSIM | Airalo ou autre | Portail partenaire | avant lancement | bloqué |
+| Créer le compte partenaire eSIM et fournir le jeton Yesim | Yesim (ou Airalo) | Portail partenaire / core.yesim.biz | avant lancement | bloqué |
 | Choisir et configurer le fournisseur d'e-mail | E-mail | Console du fournisseur + DNS | avant lancement | bloqué |
 | Provisionner l'hébergement et les variables d'environnement | Hébergement | Console de l'hébergeur (variables chiffrées) | avant lancement | bloqué |
 | Autoriser explicitement le déploiement, la publication et un test de transaction réelle | Production | Accord écrit du propriétaire | avant lancement | bloqué |

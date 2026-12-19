@@ -31,6 +31,8 @@ export function testConfig(overrides = {}) {
     airaloBaseUrl: 'https://partners-api.airalo.com',
     airaloBrandSettingsName: '',
     airaloLanguage: 'fr',
+    yesimApiToken: '',
+    yesimBaseUrl: 'https://partners-api.yesim.biz',
     supportEmail: '',
     legalContactEmail: '',
     ...overrides,
