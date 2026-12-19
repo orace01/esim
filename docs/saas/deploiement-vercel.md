@@ -1,12 +1,12 @@
 # Déploiement Vercel — état réel et limites
 
-> Mis à jour le 2026-12-18 après mise en ligne. Aucune dépense, aucun compte externe, aucun paiement réel, aucune publication juridique validée.
+> Mis à jour le 2026-12-19 après déploiement du code MePAYE. Aucune dépense, aucun paiement réel, aucune publication juridique validée.
 
 ## État actuel : démo en ligne, pas boutique de production
 
 - **URL** : https://esim-gamma-drab.vercel.app/
 - **Projet Vercel** : `oraces-projects/esim` (racine du dépôt GitHub `orace01/esim`, branche `main`, Root Directory `app`, Node.js 26.x).
-- **Dernier commit déployé** : `aed8f00` (`Configure le point d'entrée server.js pour Vercel et inclut les fichiers runtime`).
+- **Dernier commit déployé** : `3ef8e09` (`Intègre le paiement MePAYE`).
 - **Statut** : déploiement Vercel `Ready`, accessible publiquement.
 - **Mode applicatif** : `APP_ENV=demo` avec fournisseurs `fixture` (paiement et eSIM simulés). Ce n'est **pas** le mode production applicatif : les garde-fous de `validateRuntimeConfig` et `assertCatalogAllowedInProduction` restent actifs et refusent toujours les fixtures et le catalogue de démonstration si `APP_ENV=production`.
 
@@ -35,8 +35,10 @@ Valeurs stockées comme secrets Vercel, jamais dans le dépôt :
 | `ALLOW_FIXTURE_PAYMENTS` | `1` |
 | `SUPPLIER_PROVIDER` | `fixture` |
 | `TRUST_PROXY` | `1` (nécessaire derrière le proxy Vercel pour IP/client et CSRF) |
+| `MEPAYE_API_KEY` | clé live `mp_live_` ajoutée le 19 déc. 2026 (secret masqué, à renouveler) |
+| `MEPAYE_BASE_URL` | `https://mepaye.com` |
 
-**MePAYE (préparé, non actif sur la démo)** : le dépôt contient l'adaptateur et le webhook `POST /api/webhooks/mepaye`, et un webhook MePAYE a été créé vers l'URL actuelle de la démo (`https://esim-gamma-drab.vercel.app/api/webhooks/mepaye`) avec `payment.succeeded` et `payment.failed`, **à remplacer par l'URL du domaine de production définitif**. Sur la démo, `PAYMENT_PROVIDER` reste `fixture`, `MEPAYE_API_KEY` et `MEPAYE_WEBHOOK_SECRET` ne sont pas configurés : `/api/webhooks/mepaye` répond donc `404` et aucun paiement réel n'est traité. Pour activer MePAYE en production, il faudra le domaine définitif (HTTPS), la boutique en EUR, le KYC, une clé `mp_live_`, le secret webhook, puis `PAYMENT_PROVIDER=mepaye` et `APP_ENV=production` avec un catalogue et un fournisseur eSIM réels et une base persistante.
+**MePAYE (code déployé, paiement non actif sur la démo)** : l'adaptateur et le webhook `POST /api/webhooks/mepaye` sont dans le déploiement, et un webhook MePAYE a été créé vers l'URL actuelle de la démo (`https://esim-gamma-drab.vercel.app/api/webhooks/mepaye`) avec `payment.succeeded` et `payment.failed`, **à remplacer par l'URL du domaine de production définitif**. Sur la démo, `PAYMENT_PROVIDER` reste `fixture`, `MEPAYE_WEBHOOK_SECRET` n'est pas configuré et `APP_ENV=demo` : `/api/webhooks/mepaye` répond donc `404` et aucun paiement réel n'est traité. Pour activer MePAYE en production, il faudra le domaine définitif (HTTPS), la boutique en EUR, le KYC, le secret webhook (`MEPAYE_WEBHOOK_SECRET`), puis `PAYMENT_PROVIDER=mepaye` et `APP_ENV=production` avec un catalogue et un fournisseur eSIM réels et une base persistante.
 
 ## Vérifications effectuées sur l'URL publique
 
@@ -45,15 +47,15 @@ Valeurs stockées comme secrets Vercel, jamais dans le dépôt :
 - Bandeau « Catalogue de démonstration » affiché ; 196 destinations, offres et prix de démo visibles ; `/legal/*` affiche bien « Version de travail » et les placeholders.
 - Parcours invité complet testé en HTTP réel : commande `demo-portugal-1go-7j` (4,90 €) → page de paiement de démonstration → confirmation → page de suivi avec QR code et LPA simulé, réponse `noindex`.
 - Inscription, compte connecté, déconnexion/reconnexion testés : cookies session/CSRF `Secure` + `HttpOnly`, pages accessibles.
-- `/admin` non connecté redirige vers `/connexion?next=%2Fadmin` ; `/api/orders/invalide/status` → `404` JSON ; webhook Stripe en mode fixture → `404`.
+- `/admin` non connecté redirige vers `/connexion?next=%2Fadmin` ; `/api/orders/invalide/status` → `404` JSON ; webhooks Stripe et MePAYE en mode fixture → `404`.
 - En-têtes : CSP, `X-Content-Type-Options`, `X-Frame-Options: DENY`, `Referrer-Policy`, HSTS ; pas de `x-powered-by`.
-- `npm test` → **18 pass / 0 fail**.
+- `npm test` → **22 pass / 0 fail**.
 
 ## Limites importantes (ce n'est pas une production fiable)
 
 1. **Persistance** : SQLite est dans `/tmp/treksim.sqlite`, propre à chaque instance et effacé aux redémarrages/cold starts. Comptes, commandes, sessions, tickets et audits peuvent disparaître ou ne pas être visibles d'une instance à l'autre. Le catalogue de démonstration est ré-amorcé automatiquement quand une instance démarre avec une base vide.
 2. **Traitements asynchrones** : la relance `pumpJobs` par `setInterval` de `server.js` n'est pas utilisée en serverless ; le parcours démo confirme la commande en synchrone, mais les webhooks/relances de production ne sont pas fiabilisés.
-3. **Paiements et eSIM réels** : aucun compte Stripe ni Airalo, aucune clé de production ; le paiement et les eSIM sont simulés (`fixture`). Aucune vraie vente possible.
+3. **Paiements et eSIM réels** : le code MePAYE est déployé et une clé live est stockée dans Vercel, mais `PAYMENT_PROVIDER=fixture` reste actif et le secret webhook manque ; aucun compte Airalo ni clé de production eSIM ; le paiement et les eSIM restent simulés (`fixture`). Aucune vraie vente possible.
 4. **Juridique** : identité légale, domaine définitif, e-mail pro et validation des 7 documents absents ; les textes restent des brouillons avec `[[À CONFIRMER : …]]`.
 5. **Back-office** : aucun compte admin n'a été créé sur Vercel ; l'accès admin reste fermé sans identifiants.
 6. **Sauvegardes / supervision** : non configurables utilement avec `/tmp` ; aucune sauvegarde ni alerte en place.
