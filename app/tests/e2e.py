@@ -153,7 +153,7 @@ db.close();
             assert "États-Unis" in page.locator(".destination-card").first.inner_text()
             page.goto(base + "/", wait_until="networkidle")
 
-            page.click('a[href="/esim/portugal"]')
+            page.click('a.card-arrow[href="/esim/portugal"]')
             page.wait_for_url("**/esim/portugal")
             assert page.locator("h1").inner_text().strip() == "eSIM Portugal"
             assert page.locator(".country-plan").count() == 4

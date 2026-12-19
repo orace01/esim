@@ -27,7 +27,7 @@ function destinationCard(dest) {
     <p class="muted destination-summary">${escapeHtml(dest.summary_fr)}</p>
     <div class="destination-foot">
       <p class="price-line"><strong>${escapeHtml(from)}</strong> <span class="muted small">· ${Number(dest.package_count || 0)} offre(s)</span></p>
-      <span class="card-arrow" aria-hidden="true">${ICONS.arrow}</span>
+      <a class="card-arrow" href="/esim/${escapeHtml(dest.slug)}" aria-label="Voir les forfaits eSIM ${escapeHtml(dest.name_fr)}" data-destination-arrow>${ICONS.arrow}</a>
     </div>
   </article>`;
 }

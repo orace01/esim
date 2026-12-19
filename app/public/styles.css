@@ -274,7 +274,7 @@ code {
 .destination-card .price-line { margin: 0; font-size: 0.92rem; }
 .card-arrow {
   display: inline-grid; place-items: center; width: 2rem; height: 2rem; border-radius: 50%;
-  background: var(--soft); color: var(--ink); flex-shrink: 0; transition: background 0.18s, color 0.18s;
+  background: var(--soft); color: var(--ink); flex-shrink: 0; text-decoration: none; transition: background 0.18s, color 0.18s;
 }
 .destination-card:hover .card-arrow { background: var(--ink); color: #fff; }
 .destination-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
