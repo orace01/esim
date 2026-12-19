@@ -1,6 +1,6 @@
 # Déploiement Cloudflare Workers + Durable Object SQLite — déployé (paiement démo en attendant les clés MePAYE)
 
-> Mis à jour le 2026-12-19. **Déployé** sur `https://treksim.treksim.workers.dev` (compte du propriétaire, sous-domaine `treksim` créé via l'API). Mode actuel : `APP_ENV=development`, paiement `fixture` (aucun débit), fournisseur EchoRoam réel via le relais Vercel (les Workers sont bloqués en 403 par le pare-feu d'EchoRoam). Bascule production MePAYE en attente des nouvelles clés à configurer en secrets ; wallet EchoRoam à 0 USD au déploiement.
+> Mis à jour le 2026-12-19. **Déployé en production** sur `https://treksim.treksim.workers.dev` (compte du propriétaire, sous-domaine `treksim` créé via l'API) : `APP_ENV=production`, paiement **MePAYE** (anciennes clés conservées sur décision du propriétaire, secrets Cloudflare posés depuis le `.env.local` local, rotation différée), fournisseur EchoRoam réel via le relais Vercel (les Workers sont bloqués en 403 par le pare-feu d'EchoRoam). Wallet EchoRoam toujours à 0 USD : recharge requise avant la moindre livraison. URL du webhook MePAYE à basculer côté tableau de bord MePAYE vers `/api/webhooks/mepaye` sur ce domaine.
 
 ## Pourquoi ce choix
 

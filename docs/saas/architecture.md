@@ -145,7 +145,7 @@ Variables (voir `.env.example`) : `APP_ENV`, `PORT`, `APP_URL`, `DATABASE_PATH`,
 - **Sauvegardes** : fichier SQLite + WAL ; aucune sauvegarde automatisée en place.
 - **Migrations** : `schema.sql` est idempotent (`CREATE TABLE IF NOT EXISTS`) mais aucune migration versionnée ni procédure de rollback n'existe.
 
-## 7. Topologies de déploiement (non déployées sur Cloudflare)
+## 7. Topologies de déploiement
 
 **Cible retenue par le propriétaire (gratuite) : Cloudflare Workers + Durable Object SQLite**
 

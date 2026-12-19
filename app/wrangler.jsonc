@@ -34,10 +34,10 @@
   "workers_dev": true,
   "preview_urls": false,
   "vars": {
-    "APP_ENV": "development",
+    "APP_ENV": "production",
     "APP_URL": "https://treksim.treksim.workers.dev",
-    "PAYMENT_PROVIDER": "fixture",
-    "ALLOW_FIXTURE_PAYMENTS": "1",
+    "PAYMENT_PROVIDER": "mepaye",
+    "MEPAYE_BASE_URL": "https://mepaye.com",
     "SUPPLIER_PROVIDER": "echoroam",
     "ECHOROAM_BASE_URL": "https://esim-gamma-drab.vercel.app/api/relay/echoroam",
     "TRUST_PROXY": "0"
