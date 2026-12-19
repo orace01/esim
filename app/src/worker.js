@@ -3,7 +3,7 @@ import { TrekSimDO } from './durable.js';
 
 export { TrekSimDO };
 
-const MAIN_OBJECT_NAME = 'treksim-main';
+const MAIN_OBJECT_NAME = 'treksim-main-v9';
 
 function mainStub(env) {
   const id = env.TREKSIM.idFromName(MAIN_OBJECT_NAME);

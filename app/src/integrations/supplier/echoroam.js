@@ -106,7 +106,10 @@ function mapApiError(status, payload) {
     .replace(/^_+|_+$/g, '');
   const detail = errorMessage(payload);
   if (status === 401 || status === 403 || upstreamCode === 'UNAUTHORIZED' || upstreamCode === 'SUSPENDED') {
-    return new SupplierError('Authentification EchoRoam refusée.', 'SUPPLIER_AUTH_ERROR');
+    const authError = new SupplierError('Authentification EchoRoam refusée.', 'SUPPLIER_AUTH_ERROR');
+    authError.upstreamStatus = status;
+    authError.upstreamCode = upstreamCode || null;
+    return authError;
   }
   if (upstreamCode) {
     return new SupplierError(
@@ -168,7 +171,9 @@ export function createEchoRoamSupplier(config, { fetchImpl = fetch } = {}) {
         method,
         headers: {
           Accept: 'application/json',
+          'User-Agent': 'TrekSIM/1.0 (+https://treksim.treksim.workers.dev)',
           Authorization: `Bearer ${apiKey}`,
+          ...(config.echoroamRelayToken ? { 'X-Relay-Token': String(config.echoroamRelayToken) } : {}),
           ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
         },
         ...(body !== undefined ? { body: JSON.stringify(body) } : {}),

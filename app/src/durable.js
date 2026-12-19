@@ -76,7 +76,8 @@ export class TrekSimDO {
           const stats = syncEchoRoamCatalog(rt.db, plans, { fxUsdEur: fxMicros / 1_000_000 });
           logger.info('catalog.echoroam_autosynced', { packages: stats.packagesAvailable, destinations: stats.destinations });
         } catch (error) {
-          logger.error('catalog.echoroam_autosync_failed', { code: error?.code || 'SYNC_FAILED' });
+          const code = String(error?.code || error?.name || 'SYNC_FAILED').slice(0, 60);
+          logger.error('catalog.echoroam_autosync_failed', { code, upstreamStatus: error?.upstreamStatus || null });
           this.catalogSyncPromise = null;
         }
       })();

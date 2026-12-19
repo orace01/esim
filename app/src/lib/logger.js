@@ -16,8 +16,9 @@ function clean(value) {
 
 function write(level, message, fields = {}) {
   const line = JSON.stringify({ ts: new Date().toISOString(), level, message, ...clean(fields) });
-  if (level === 'error') process.stderr.write(`${line}\n`);
-  else process.stdout.write(`${line}\n`);
+  // console.* est capté par Workers Logs/tail sous workerd, contrairement à process.stdout distant.
+  if (level === 'error') console.error(line);
+  else console.log(line);
 }
 
 export const logger = {

@@ -57,6 +57,7 @@ export function loadConfig(env = process.env) {
     echoroamApiKey: env.ECHOROAM_API_KEY || '',
     echoroamBaseUrl: (env.ECHOROAM_BASE_URL || 'https://echoroam.com/api/open/v1').replace(/\/$/, ''),
     echoroamWebhookSecret: env.ECHOROAM_WEBHOOK_SECRET || '',
+    echoroamRelayToken: env.ECHOROAM_RELAY_TOKEN || '',
     supportEmail: env.SUPPORT_EMAIL || '',
     legalContactEmail: env.LEGAL_CONTACT_EMAIL || '',
   };

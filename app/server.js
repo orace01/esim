@@ -51,6 +51,60 @@ async function main() {
   process.on('SIGTERM', () => shutdown('SIGTERM'));
 }
 
+async function handleEchoRoamRelay(req, res) {
+  const relayToken = process.env.ECHOROAM_RELAY_TOKEN || '';
+  const apiKey = process.env.ECHOROAM_API_KEY || '';
+  const json = (status, payload) => {
+    res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+    res.end(JSON.stringify(payload));
+  };
+  if (!relayToken || !apiKey || req.headers['x-relay-token'] !== relayToken) {
+    json(401, { error: 'unauthorized' });
+    return;
+  }
+  const method = req.method || 'GET';
+  if (!['GET', 'POST'].includes(method)) {
+    json(405, { error: 'method_not_allowed' });
+    return;
+  }
+  try {
+    const url = new URL(req.url || '/', 'http://relay.internal');
+    const suffix = url.pathname.slice('/api/relay/echoroam'.length) || '/';
+    let decoded = suffix;
+    try { decoded = decodeURIComponent(suffix); } catch { json(400, { error: 'invalid_path' }); return; }
+    if (/(^|\/)\.\.(\/|$)/.test(decoded)) {
+      json(400, { error: 'invalid_path' });
+      return;
+    }
+    const target = `https://echoroam.com/api/open/v1${decoded.startsWith('/') ? decoded : `/${decoded}`}${url.search}`;
+    let body;
+    if (method !== 'GET') {
+      const chunks = [];
+      for await (const chunk of req) chunks.push(chunk);
+      body = Buffer.concat(chunks);
+    }
+    const upstream = await fetch(target, {
+      method,
+      headers: {
+        Accept: 'application/json',
+        Authorization: `Bearer ${apiKey}`,
+        'User-Agent': 'TrekSIM/1.0 (+https://esim-gamma-drab.vercel.app)',
+        ...(body && body.length ? { 'Content-Type': 'application/json' } : {}),
+      },
+      ...(body && body.length ? { body } : {}),
+      signal: AbortSignal.timeout(30000),
+    });
+    const text = await upstream.text();
+    res.writeHead(upstream.status, {
+      'Content-Type': upstream.headers.get('content-type') || 'application/json; charset=utf-8',
+      'Cache-Control': 'no-store',
+    });
+    res.end(text);
+  } catch (error) {
+    json(502, { error: 'relay_failed', code: error?.code || error?.name || 'ERROR' });
+  }
+}
+
 let serverlessRuntime = null;
 
 function getServerlessRuntime() {
@@ -67,6 +121,11 @@ function getServerlessRuntime() {
 
 export default async function handler(req, res) {
   try {
+    const pathname = new URL(req.url || '/', 'http://internal.local').pathname;
+    if (pathname === '/api/relay/echoroam' || pathname.startsWith('/api/relay/echoroam/')) {
+      await handleEchoRoamRelay(req, res);
+      return;
+    }
     const runtime = await getServerlessRuntime();
     await runtime.app.handler(req, res);
   } catch (error) {

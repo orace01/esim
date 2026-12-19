@@ -3,7 +3,9 @@
   "name": "treksim",
   "main": "src/worker.js",
   "compatibility_date": "2026-12-01",
-  "compatibility_flags": ["nodejs_compat"],
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
   "assets": {
     "directory": "./public"
   },
@@ -18,10 +20,26 @@
   "migrations": [
     {
       "tag": "v1",
-      "new_sqlite_classes": ["TrekSimDO"]
+      "new_sqlite_classes": [
+        "TrekSimDO"
+      ]
     }
   ],
   "triggers": {
-    "crons": ["*/5 * * * *", "17 3 * * *"]
+    "crons": [
+      "*/5 * * * *",
+      "17 3 * * *"
+    ]
+  },
+  "workers_dev": true,
+  "preview_urls": false,
+  "vars": {
+    "APP_ENV": "development",
+    "APP_URL": "https://treksim.treksim.workers.dev",
+    "PAYMENT_PROVIDER": "fixture",
+    "ALLOW_FIXTURE_PAYMENTS": "1",
+    "SUPPLIER_PROVIDER": "echoroam",
+    "ECHOROAM_BASE_URL": "https://esim-gamma-drab.vercel.app/api/relay/echoroam",
+    "TRUST_PROXY": "0"
   }
 }

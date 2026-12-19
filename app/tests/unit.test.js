@@ -374,7 +374,7 @@ test('client EchoRoam : Bearer, pagination, commande idempotente, journalier et 
     }
     return json(404, { success: false, errorCode: 'ORDER_NOT_FOUND', errorMsg: 'Introuvable', obj: null });
   };
-  const client = createEchoRoamSupplier({ echoroamApiKey: 'wk_test_factice', echoroamBaseUrl: 'https://echoroam.test/api/open/v1/' }, { fetchImpl: fakeFetch });
+  const client = createEchoRoamSupplier({ echoroamApiKey: 'wk_test_factice', echoroamRelayToken: 'relay_factice', echoroamBaseUrl: 'https://echoroam.test/api/open/v1/' }, { fetchImpl: fakeFetch });
 
   const plans = await client.fetchPlans({ pageSize: 1 });
   assert.deepEqual(plans.map((p) => p.packageCode), ['JP_10_30', 'PT_1_7']);
@@ -407,6 +407,7 @@ test('client EchoRoam : Bearer, pagination, commande idempotente, journalier et 
   assert.deepEqual(await client.fetchBalance(), { balanceUsd: 250, balanceUnits: 2500000, currency: 'USD' });
 
   assert.ok(calls.every((c) => c.headers.Authorization === 'Bearer wk_test_factice'));
+  assert.ok(calls.every((c) => c.headers['X-Relay-Token'] === 'relay_factice'));
   assert.ok(calls.every((c) => !c.url.includes('wk_test_factice') && !c.url.includes('token=')));
 });
 

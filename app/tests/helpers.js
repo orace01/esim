@@ -34,6 +34,7 @@ export function testConfig(overrides = {}) {
     echoroamApiKey: '',
     echoroamBaseUrl: 'https://echoroam.com/api/open/v1',
     echoroamWebhookSecret: '',
+    echoroamRelayToken: '',
     supportEmail: '',
     legalContactEmail: '',
     ...overrides,

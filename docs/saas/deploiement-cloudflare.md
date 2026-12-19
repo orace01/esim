@@ -1,6 +1,6 @@
-# Déploiement Cloudflare Workers + Durable Object SQLite — préparation (non déployé)
+# Déploiement Cloudflare Workers + Durable Object SQLite — déployé (paiement démo en attendant les clés MePAYE)
 
-> Mis à jour le 2026-12-19. **Aucun compte Cloudflare authentifié, aucun déploiement, aucun secret Cloudflare créé.** Tout le code est prêt et testé localement avec Wrangler (`wrangler dev`) et la suite Node existante.
+> Mis à jour le 2026-12-19. **Déployé** sur `https://treksim.treksim.workers.dev` (compte du propriétaire, sous-domaine `treksim` créé via l'API). Mode actuel : `APP_ENV=development`, paiement `fixture` (aucun débit), fournisseur EchoRoam réel via le relais Vercel (les Workers sont bloqués en 403 par le pare-feu d'EchoRoam). Bascule production MePAYE en attente des nouvelles clés à configurer en secrets ; wallet EchoRoam à 0 USD au déploiement.
 
 ## Pourquoi ce choix
 
