@@ -4,20 +4,29 @@
   "private": true,
   "description": "TrekSIM — boutique eSIM de voyage (MVP)",
   "type": "module",
-  "engines": { "node": ">=24.0.0" },
+  "engines": {
+    "node": ">=24.0.0"
+  },
   "scripts": {
     "start": "node server.js",
     "dev": "APP_ENV=development node --watch server.js",
+    "dev:worker": "wrangler dev",
+    "deploy:worker": "wrangler deploy",
     "seed:demo": "node scripts/seed-demo.js",
     "create-admin": "node scripts/create-admin.js",
     "process-jobs": "node scripts/process-jobs.js",
     "sync:airalo": "node scripts/sync-catalog.js",
-    "sync:yesim": "node scripts/sync-yesim.js",
+    "sync:echoroam": "node scripts/sync-echoroam.js",
     "sync:mepaye": "node scripts/sync-mepaye.js",
     "test": "node --test --test-concurrency=1 tests/*.test.js",
-    "test:e2e": "python3 tests/e2e.py"
+    "test:e2e": "python3 tests/e2e.py",
+    "test:e2e:worker": "python3 tests/e2e.py --worker",
+    "build:content": "node scripts/build-generated.js"
   },
   "dependencies": {
     "qrcode": "1.5.4"
+  },
+  "devDependencies": {
+    "wrangler": "^4.176.0"
   }
 }

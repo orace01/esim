@@ -1,4 +1,4 @@
-import { openDb } from '../src/db.js';
+import { openDb } from '../src/db-node.js';
 import { loadConfig, loadEnvFiles, validateRuntimeConfig } from '../src/config.js';
 import { createSupplier } from '../src/integrations/supplier/index.js';
 import { attemptProvisioning } from '../src/services/provisioning.js';

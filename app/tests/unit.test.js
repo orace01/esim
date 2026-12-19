@@ -6,9 +6,13 @@ import { loadConfig, validateRuntimeConfig } from '../src/config.js';
 import { verifyStripeSignature } from '../src/integrations/payment/stripe.js';
 import { verifyMepayeSignature, normalizeMepayePaymentStatus, createMepayePaymentProvider } from '../src/integrations/payment/mepaye.js';
 import { mapAiraloOrderResponse, stripHtml, createAiraloSupplier } from '../src/integrations/supplier/airalo.js';
-import { mapYesimSimResponse, parseYesimLpa, createYesimSupplier } from '../src/integrations/supplier/yesim.js';
+import { mapEchoRoamSimResponse, parseEchoRoamLpa, createEchoRoamSupplier, verifyEchoRoamSignature } from '../src/integrations/supplier/echoroam.js';
 import { _internals } from '../src/app.js';
 import { renderMarkdown } from '../src/lib/markdown.js';
+import { buildGenerated } from '../scripts/build-generated.js';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const KEY = crypto.randomBytes(32).toString('base64');
 
@@ -282,142 +286,164 @@ test('client Airalo v2 : token, commande, recherche idempotente et reprise sur 4
   assert.ok(calls.some((c) => c.url === 'https://airalo.test/v2/token'));
 });
 
-test('configuration Yesim : jeton requis, URL HTTPS en production', () => {
+test('configuration EchoRoam : clé wk requise, URL HTTPS en production', () => {
   const base = {
     APP_ENV: 'production', APP_URL: 'https://exemple.test', APP_ENCRYPTION_KEY: KEY,
     PAYMENT_PROVIDER: 'stripe', STRIPE_SECRET_KEY: 'sk_test_factice', STRIPE_WEBHOOK_SECRET: 'whsec_factice',
-    SUPPLIER_PROVIDER: 'yesim',
+    SUPPLIER_PROVIDER: 'echoroam',
   };
-  assert.ok(validateRuntimeConfig(loadConfig(base)).some((e) => e.includes('YESIM_API_TOKEN')));
-  assert.ok(validateRuntimeConfig(loadConfig({ ...base, YESIM_API_TOKEN: 'jeton_factice', YESIM_BASE_URL: 'http://yesim.test' })).some((e) => e.includes('HTTPS')));
-  assert.ok(validateRuntimeConfig(loadConfig({ ...base, YESIM_API_TOKEN: 'jeton factice' })).some((e) => e.includes('YESIM_API_TOKEN')));
-  assert.deepEqual(validateRuntimeConfig(loadConfig({ ...base, YESIM_API_TOKEN: 'jeton_factice', YESIM_BASE_URL: 'https://yesim.test' })), []);
+  assert.ok(validateRuntimeConfig(loadConfig(base)).some((e) => e.includes('ECHOROAM_API_KEY')));
+  assert.ok(validateRuntimeConfig(loadConfig({ ...base, ECHOROAM_API_KEY: 'wk_live_factice', ECHOROAM_BASE_URL: 'http://echoroam.test' })).some((e) => e.includes('HTTPS')));
+  assert.ok(validateRuntimeConfig(loadConfig({ ...base, ECHOROAM_API_KEY: 'cle invalide' })).some((e) => e.includes('ECHOROAM_API_KEY')));
+  assert.ok(validateRuntimeConfig(loadConfig({ ...base, ECHOROAM_API_KEY: 'wk_test_factice', ECHOROAM_BASE_URL: 'https://echoroam.test' })).some((e) => e.includes('wk_live_')));
+  assert.deepEqual(validateRuntimeConfig(loadConfig({ ...base, ECHOROAM_API_KEY: 'wk_live_factice', ECHOROAM_BASE_URL: 'https://echoroam.test' })), []);
   const dev = validateRuntimeConfig(loadConfig({
     APP_ENV: 'development', APP_ENCRYPTION_KEY: KEY, PAYMENT_PROVIDER: 'fixture',
-    ALLOW_FIXTURE_PAYMENTS: '1', SUPPLIER_PROVIDER: 'yesim', YESIM_API_TOKEN: 'jeton_factice',
+    ALLOW_FIXTURE_PAYMENTS: '1', SUPPLIER_PROVIDER: 'echoroam', ECHOROAM_API_KEY: 'wk_test_factice',
   }));
   assert.deepEqual(dev, []);
 });
 
-test('mapping réponse Yesim : LPA, liens directs et nettoyage', () => {
-  const parsed = parseYesimLpa('LPA:1$smdp.io$K2-2U5O2L-18J2H5R');
+test('mapping réponse EchoRoam : LPA, lien d’installation et statut', () => {
+  const parsed = parseEchoRoamLpa('LPA:1$smdp.io$K2-2U5O2L-18J2H5R');
   assert.deepEqual(parsed, { lpa: 'LPA:1$smdp.io$K2-2U5O2L-18J2H5R', smdpAddress: 'smdp.io', matchingId: 'K2-2U5O2L-18J2H5R' });
-  assert.deepEqual(parseYesimLpa(''), { lpa: null, smdpAddress: null, matchingId: null });
-  const mapped = mapYesimSimResponse({
-    id: '52061', iccid: '8948650000034848920', qrcode: 'LPA:1$smdp.io$K2-2U5O2L-18J2H5R',
-    ios_tap_link: 'https://esimsetup.apple.com/esim_qrcode_provisioning?carddata=LPA%3A1',
-    android_tap_link: 'javascript:alert(1)',
-    esim_passport: 'https://esimpass.cloud/secret-token',
-  }, { orderId: '777', validityDays: 7, dataLabel: '1 Go' });
-  assert.equal(mapped.supplierOrderId, '777');
-  assert.equal(mapped.supplierSimId, '52061');
-  assert.equal(mapped.delivery.provider, 'yesim');
+  assert.deepEqual(parseEchoRoamLpa(''), { lpa: null, smdpAddress: null, matchingId: null });
+  const mapped = mapEchoRoamSimResponse({
+    orderNo: 'B261102000001', orderId: 'uuid-echoroam', transactionId: 'TRK-TEST',
+    iccid: '8965012602090587234', packageCode: 'JP_10_30', status: 'fulfilled',
+    esim: {
+      iccid: '8965012602090587234', qrCodeUrl: 'https://echoroam.test/api/qr/test',
+      shortUrl: 'https://echoroam.test/install?iccid=8965012602090587234',
+      ac: 'LPA:1$smdp.io$K2-2U5O2L-18J2H5R', smdpAddress: 'smdp.io', activationCode: 'K2-2U5O2L-18J2H5R', apn: 'internet',
+    },
+  }, { validityDays: 30, dataLabel: '10 Go' });
+  assert.equal(mapped.supplierOrderId, 'B261102000001');
+  assert.equal(mapped.supplierSimId, '8965012602090587234');
+  assert.equal(mapped.delivery.provider, 'echoroam');
   assert.equal(mapped.delivery.demo, false);
-  assert.equal(mapped.delivery.iccid, '8948650000034848920');
+  assert.equal(mapped.delivery.iccid, '8965012602090587234');
   assert.equal(mapped.delivery.smdpAddress, 'smdp.io');
   assert.equal(mapped.delivery.matchingId, 'K2-2U5O2L-18J2H5R');
   assert.equal(mapped.delivery.activationCode, 'K2-2U5O2L-18J2H5R');
-  assert.equal(mapped.delivery.directAppleUrl, 'https://esimsetup.apple.com/esim_qrcode_provisioning?carddata=LPA%3A1');
+  assert.equal(mapped.delivery.apn, 'internet');
+  assert.equal(mapped.delivery.installUrl, 'https://echoroam.test/install?iccid=8965012602090587234');
+  assert.equal(mapped.delivery.providerQrCodeUrl, 'https://echoroam.test/api/qr/test');
+  assert.equal(mapped.delivery.directAppleUrl, null);
   assert.equal(mapped.delivery.directAndroidUrl, null);
-  assert.equal(mapped.delivery.esimPassportUrl, 'https://esimpass.cloud/secret-token');
-  assert.equal(mapped.delivery.validityDays, 7);
-  assert.equal(mapped.delivery.dataLabel, '1 Go');
+  assert.equal(mapped.delivery.validityDays, 30);
+  assert.equal(mapped.delivery.dataLabel, '10 Go');
   assert.match(mapped.delivery.manualInstructions, /Wi-Fi/);
-  assert.throws(() => mapYesimSimResponse({ id: '1', iccid: '8944' }), /sans eSIM/);
+  assert.match(mapped.delivery.manualInstructions, /echoroam\.test\/install/);
+  assert.throws(() => mapEchoRoamSimResponse({ orderNo: '1' }), /sans eSIM/);
+  assert.throws(
+    () => mapEchoRoamSimResponse({ iccid: '1', status: 'failed', esim: { iccid: '1', ac: 'LPA:1$smdp.io$X' } }),
+    (error) => error.code === 'SUPPLIER_ORDER_FAILED',
+  );
 });
 
-test('client Yesim : en-tête Bearer, création eSIM, activation, vérification et reprise', async () => {
+test('client EchoRoam : Bearer, pagination, commande idempotente, journalier et suivi', async () => {
   const calls = [];
-  const simWithPlan = {
-    id: '52061', iccid: '8948650000034848920', user_id: '22002',
-    active_plan_id: 'plan-pt-1go', plan_activated_at: null,
-    qrcode: 'LPA:1$smdp.io$K2-2U5O2L-18J2H5R',
-    ios_tap_link: 'https://esimsetup.apple.com/esim_qrcode_provisioning?carddata=LPA%3A1',
-    android_tap_link: 'https://esimsetup.android.com/esim_qrcode_provisioning?carddata=LPA%3A1',
-  };
+  const envelope = (obj) => ({ success: true, errorCode: null, errorMsg: null, obj });
   const fakeFetch = async (url, options = {}) => {
     const parsed = new URL(String(url));
-    calls.push({ pathname: parsed.pathname, search: parsed.search, url: String(url), method: options.method || 'GET', headers: options.headers || {} });
+    const body = options.body ? JSON.parse(options.body) : null;
+    const pathname = parsed.pathname.replace(/^\/api\/open\/v1/, '');
+    calls.push({ pathname, url: String(url), method: options.method || 'GET', headers: options.headers || {}, body });
     const json = (status, payload) => ({ ok: status >= 200 && status < 300, status, async json() { return payload; } });
-    if (parsed.pathname === '/new_esim' && !parsed.search) {
-      return json(200, { id: '52061', iccid: '8948650000034848920', qrcode: 'LPA:1$smdp.io$K2-2U5O2L-18J2H5R', active_plan_id: null });
+    if (pathname === '/package/list' && options.method === 'POST') {
+      assert.equal(body.pageSize, 1);
+      if (body.pageNum === 1) return json(200, envelope({ total: 2, packageList: [{ packageCode: 'JP_10_30' }] }));
+      if (body.pageNum === 2) return json(200, envelope({ total: 2, packageList: [{ packageCode: 'PT_1_7' }] }));
     }
-    if (parsed.pathname === '/add_plan_iccid') {
-      assert.equal(options.method, 'POST');
-      assert.equal(parsed.searchParams.get('iccid'), '8948650000034848920');
-      assert.equal(parsed.searchParams.get('plan_id'), 'plan-pt-1go');
-      assert.equal(parsed.searchParams.get('payment_id'), 'TRK-1');
-      return json(200, { status: 'success', description: 'OK' });
+    if (pathname === '/esim/order/create' && options.method === 'POST') {
+      return json(200, envelope({
+        orderNo: 'B261102000001', orderId: 'uuid-1', transactionId: body.transactionId,
+        iccid: '8965012602090587234', packageCode: body.packageCode, status: 'fulfilled',
+        esim: {
+          iccid: '8965012602090587234', ac: 'LPA:1$smdp.io$CODE-1', smdpAddress: 'smdp.io',
+          activationCode: 'CODE-1', shortUrl: 'https://echoroam.test/install?iccid=8965012602090587234',
+        },
+      }));
     }
-    if (parsed.pathname === '/sim_info' && parsed.searchParams.get('iccid') === '8948650000034848920') {
-      return json(200, simWithPlan);
+    if (pathname === '/esim/query' && options.method === 'POST') {
+      assert.equal(body.orderNo, 'B261102000001');
+      return json(200, envelope({ orderNo: 'B261102000001', status: 'fulfilled', esim: { iccid: '8965012602090587234', ac: 'LPA:1$smdp.io$CODE-1' } }));
     }
-    if (parsed.pathname === '/sim_info' && parsed.searchParams.get('iccid') === '8999') {
-      return json(200, { id: '1551', iccid: '8999', active_plan_id: 'plan-old', qrcode: 'LPA:1$smdp.io$OLD-CODE' });
+    if (pathname === '/balance' && options.method === 'GET') {
+      return json(200, envelope({ balance: 2500000, balanceUsd: 250, currencyCode: 'USD' }));
     }
-    if (parsed.pathname === '/sim_info' && parsed.searchParams.get('iccid') === '8888') {
-      return json(200, { id: '1552', iccid: '8888', active_plan_id: null, qrcode: 'LPA:1$smdp.io$NO-PLAN' });
-    }
-    if (parsed.pathname === '/orders' && parsed.searchParams.get('search') === '8948650000034848920') {
-      return json(200, [{ id: '777', iccid: '8948650000034848920', plan_id: 'plan-pt-1go', payment_id: 'TRK-1', cost_eur: '2.00' }]);
-    }
-    if (parsed.pathname === '/orders' && !parsed.searchParams.get('search')) {
-      return json(200, [
-        { id: '155', iccid: '8999', plan_id: 'plan-old', payment_id: 'TRK-OLD' },
-        { id: '156', iccid: '8888', plan_id: 'plan-old', payment_id: 'TRK-SANS-FORFAIT' },
-      ]);
-    }
-    if (parsed.pathname === '/plans') {
-      return json(200, [{ id: 'plan-pt-1go', name: 'Portugal 1GB', days: '7', data: '1' }]);
-    }
-    return json(404, ['Introuvable']);
+    return json(404, { success: false, errorCode: 'ORDER_NOT_FOUND', errorMsg: 'Introuvable', obj: null });
   };
-  const client = createYesimSupplier({ yesimApiToken: 'jeton_factice', yesimBaseUrl: 'https://yesim.test/' }, { fetchImpl: fakeFetch });
-  const placed = await client.orderPackage({
-    order: { reference: 'TRK-1', validity_days: 7, data_label: '1 Go' },
-    pkg: { supplier_package_id: 'plan-pt-1go' },
-  });
-  assert.equal(placed.supplierOrderId, '777');
-  assert.equal(placed.supplierSimId, '52061');
-  assert.equal(placed.delivery.provider, 'yesim');
-  assert.equal(placed.delivery.lpa, 'LPA:1$smdp.io$K2-2U5O2L-18J2H5R');
-  assert.equal(placed.delivery.directAndroidUrl, 'https://esimsetup.android.com/esim_qrcode_provisioning?carddata=LPA%3A1');
-  assert.deepEqual(calls.slice(0, 4).map((c) => `${c.method} ${c.pathname}`), [
-    'GET /new_esim', 'POST /add_plan_iccid', 'GET /sim_info', 'GET /orders',
-  ]);
-  assert.ok(calls.every((c) => c.headers.Authorization === 'Bearer jeton_factice'));
-  assert.ok(calls.every((c) => !c.url.includes('jeton_factice') && !c.url.includes('token=')));
+  const client = createEchoRoamSupplier({ echoroamApiKey: 'wk_test_factice', echoroamBaseUrl: 'https://echoroam.test/api/open/v1/' }, { fetchImpl: fakeFetch });
 
-  const found = await client.findOrderByReference('TRK-OLD');
-  assert.equal(found.supplierOrderId, '155');
-  assert.equal(found.delivery.qrPayload, 'LPA:1$smdp.io$OLD-CODE');
-  assert.equal(await client.findOrderByReference('TRK-SANS-FORFAIT'), null);
-  assert.equal(await client.findOrderByReference('TRK-INCONNU'), null);
-  const plans = await client.fetchPlans();
-  assert.equal(plans.length, 1);
+  const plans = await client.fetchPlans({ pageSize: 1 });
+  assert.deepEqual(plans.map((p) => p.packageCode), ['JP_10_30', 'PT_1_7']);
+
+  const placed = await client.orderPackage({
+    order: { reference: 'TRK-1', validity_days: 30, data_label: '10 Go' },
+    pkg: { supplier_package_id: 'JP_10_30', supplier_retail_price_cents: 529, supplier_retail_currency: 'USD', validity_days: 30, notes: 'Type fournisseur : forfait total' },
+  });
+  assert.equal(placed.supplierOrderId, 'B261102000001');
+  assert.equal(placed.supplierSimId, '8965012602090587234');
+  assert.equal(placed.delivery.provider, 'echoroam');
+  assert.equal(placed.delivery.lpa, 'LPA:1$smdp.io$CODE-1');
+  const createCall = calls.find((c) => c.pathname === '/esim/order/create');
+  assert.deepEqual(createCall.body, { packageCode: 'JP_10_30', transactionId: 'TRK-1', maxPrice: 5.29 });
+
+  const daily = await client.orderPackage({
+    order: { reference: 'TRK-DAILY', validity_days: 7, data_label: '1 Go' },
+    pkg: { supplier_package_id: 'JP_1_Daily', supplier_retail_price_cents: 1540, supplier_retail_currency: 'USD', validity_days: 7, notes: 'Type fournisseur : forfait journalier (tarif par jour)' },
+  });
+  assert.equal(daily.delivery.lpa, 'LPA:1$smdp.io$CODE-1');
+  const dailyCall = calls.filter((c) => c.pathname === '/esim/order/create').at(-1);
+  assert.deepEqual(dailyCall.body, { packageCode: 'JP_1_Daily', transactionId: 'TRK-DAILY', periodNum: 7, maxPrice: 15.4 });
+
+  const callCountBeforeFind = calls.length;
+  assert.equal(await client.findOrderByReference('TRK-1'), null);
+  assert.equal(calls.length, callCountBeforeFind, 'la reprise EchoRoam ne doit pas inventer une recherche par transactionId');
+
+  const queried = await client.queryEsim({ orderNo: 'B261102000001' });
+  assert.equal(queried.status, 'fulfilled');
+  assert.deepEqual(await client.fetchBalance(), { balanceUsd: 250, balanceUnits: 2500000, currency: 'USD' });
+
+  assert.ok(calls.every((c) => c.headers.Authorization === 'Bearer wk_test_factice'));
+  assert.ok(calls.every((c) => !c.url.includes('wk_test_factice') && !c.url.includes('token=')));
 });
 
-test('client Yesim : erreurs d’authentification et refus d’activation', async () => {
-  const unauthorized = createYesimSupplier({ yesimApiToken: 'mauvais', yesimBaseUrl: 'https://yesim.test' }, {
-    fetchImpl: async () => ({ ok: false, status: 401, async json() { return ['Unauthorized']; } }),
+test('client EchoRoam : erreurs d’authentification, solde et commande en attente', async () => {
+  const unauthorized = createEchoRoamSupplier({ echoroamApiKey: 'wk_test_mauvais', echoroamBaseUrl: 'https://echoroam.test' }, {
+    fetchImpl: async () => ({ ok: false, status: 401, async json() { return { success: false, errorCode: 'UNAUTHORIZED', errorMsg: 'Unauthorized', obj: null }; } }),
   });
   await assert.rejects(unauthorized.fetchPlans(), (error) => error.code === 'SUPPLIER_AUTH_ERROR');
-  const missingToken = createYesimSupplier({ yesimApiToken: '', yesimBaseUrl: 'https://yesim.test' }, { fetchImpl: async () => { throw new Error('appel inattendu'); } });
-  await assert.rejects(missingToken.fetchPlans(), (error) => error.code === 'SUPPLIER_AUTH_ERROR');
+  const missingKey = createEchoRoamSupplier({ echoroamApiKey: '', echoroamBaseUrl: 'https://echoroam.test' }, { fetchImpl: async () => { throw new Error('appel inattendu'); } });
+  await assert.rejects(missingKey.fetchPlans(), (error) => error.code === 'SUPPLIER_AUTH_ERROR');
 
-  const rejected = createYesimSupplier({ yesimApiToken: 'jeton_factice', yesimBaseUrl: 'https://yesim.test' }, {
-    fetchImpl: async (url) => {
-      const pathname = new URL(String(url)).pathname;
-      const json = (payload) => ({ ok: true, status: 200, async json() { return payload; } });
-      if (pathname === '/new_esim') return json({ id: '1', iccid: '8944' });
-      if (pathname === '/add_plan_iccid') return json({ status: 'error', description: 'Solde insuffisant' });
-      return json({});
-    },
+  const insufficient = createEchoRoamSupplier({ echoroamApiKey: 'wk_test_factice', echoroamBaseUrl: 'https://echoroam.test' }, {
+    fetchImpl: async () => ({ ok: false, status: 402, async json() { return { success: false, errorCode: 'INSUFFICIENT_BALANCE', errorMsg: 'Solde insuffisant', obj: null }; } }),
+  });
+  await assert.rejects(insufficient.fetchBalance(), (error) => error.code === 'SUPPLIER_INSUFFICIENT_BALANCE');
+
+  const pending = createEchoRoamSupplier({ echoroamApiKey: 'wk_test_factice', echoroamBaseUrl: 'https://echoroam.test' }, {
+    fetchImpl: async () => ({
+      ok: true, status: 200,
+      async json() { return { success: true, errorCode: null, errorMsg: null, obj: { orderNo: 'B1', transactionId: 'TRK-PENDING', status: 'pending', esim: { iccid: '1', ac: 'LPA:1$smdp.io$X' } } }; },
+    }),
   });
   await assert.rejects(
-    rejected.orderPackage({ order: { reference: 'TRK-2' }, pkg: { supplier_package_id: 'plan-1' } }),
-    (error) => error.code === 'SUPPLIER_REJECTED',
+    pending.orderPackage({ order: { reference: 'TRK-PENDING', validity_days: 7 }, pkg: { supplier_package_id: 'PT_1_7' } }),
+    (error) => error.code === 'SUPPLIER_PENDING',
   );
+});
+
+test('signature webhook EchoRoam : HMAC t.body, horodatage et secret', () => {
+  const secret = 'secret_webhook_factice';
+  const raw = JSON.stringify({ type: 'esim.fulfilled', transactionId: 'TRK-1' });
+  const t = 1766131200;
+  const header = `t=${t},v1=${hmacSha256Hex(secret, `${t}.${raw}`)}`;
+  assert.deepEqual(verifyEchoRoamSignature(raw, header, secret, { nowMs: t * 1000 }), { valid: true, timestamp: String(t) });
+  assert.equal(verifyEchoRoamSignature(`${raw} `, header, secret, { nowMs: t * 1000 }).valid, false);
+  assert.equal(verifyEchoRoamSignature(raw, header, secret, { nowMs: (t + 301) * 1000 }).reason, 'timestamp_out_of_range');
+  assert.equal(verifyEchoRoamSignature(raw, header, '', { nowMs: t * 1000 }).reason, 'missing_secret');
 });
 
 test('utilitaires : prix, redirections internes, cookies, limitation de débit', () => {
@@ -455,4 +481,11 @@ test('rendu Markdown : échappement HTML et placeholders juridiques', () => {
   assert.ok(html.includes('&lt;script&gt;'));
   assert.match(html, /<a href="\/legal\/cgv">lien<\/a>/);
   assert.ok(!html.includes('<a href="http://'));
+});
+
+test('contenu généré (schéma, legal, assets) synchronisé avec les sources', () => {
+  const generatedPath = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'src', 'generated.js');
+  const current = fs.readFileSync(generatedPath, 'utf8');
+  const { out } = buildGenerated();
+  assert.equal(current, out, 'src/generated.js a divergé : lancer « npm run build:content »');
 });

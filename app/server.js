@@ -1,6 +1,6 @@
 import http from 'node:http';
 import { loadConfig, loadEnvFiles, validateRuntimeConfig } from './src/config.js';
-import { openDb } from './src/db.js';
+import { openDb } from './src/db-node.js';
 import { logger } from './src/lib/logger.js';
 import { createApp } from './src/app.js';
 import { createSupplier } from './src/integrations/supplier/index.js';

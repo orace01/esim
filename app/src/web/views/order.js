@@ -49,6 +49,7 @@ export function orderDetailContent({ order, delivery = null, qrDataUrl = null, p
             <div class="copy-row"><code id="lpa-value">${escapeHtml(delivery.lpa)}</code><button class="btn btn-ghost btn-sm" type="button" data-copy-target="lpa-value">Copier</button></div>
           </div>` : ''}
           <div class="button-row">
+            ${safeHttps(delivery.installUrl) ? `<a class="btn btn-ghost btn-sm" href="${escapeHtml(delivery.installUrl)}" target="_blank" rel="noopener noreferrer">Installer l’eSIM</a>` : ''}
             ${safeHttps(delivery.directAppleUrl) ? `<a class="btn btn-ghost btn-sm" href="${escapeHtml(delivery.directAppleUrl)}" target="_blank" rel="noopener noreferrer">Installer sur iPhone</a>` : ''}
             ${safeHttps(delivery.directAndroidUrl) ? `<a class="btn btn-ghost btn-sm" href="${escapeHtml(delivery.directAndroidUrl)}" target="_blank" rel="noopener noreferrer">Installer sur Android</a>` : ''}
           </div>

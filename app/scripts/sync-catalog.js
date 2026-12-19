@@ -1,6 +1,6 @@
 import { newId, nowIso, setSetting, tx } from '../src/db.js';
 import { loadConfig, loadEnvFiles } from '../src/config.js';
-import { openDb } from '../src/db.js';
+import { openDb } from '../src/db-node.js';
 import { createAiraloSupplier } from '../src/integrations/supplier/airalo.js';
 
 function ceilCents(value) {

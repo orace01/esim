@@ -9,7 +9,7 @@ Toutes les décisions ci-dessous sont datées du **2026-12-18**. Sauf mention co
 | D-002 | 2026-12-18 | Stack Node 24 ESM sans build, HTTP natif, vues SSR | Next.js, SPA, TS+build | Zéro chaîne de build, dépendances minimales, testable localement | oui (coût moyen) | proposée | aucun (défaut) |
 | D-003 | 2026-12-18 | Base SQLite embarquée (`node:sqlite`) | PostgreSQL, base managée | Aucun service ni dépense à provisionner ; données dans un seul fichier | oui (couche `db.js`) | proposée | aucun (défaut) |
 | D-004 | 2026-12-18 | Paiement par adaptateurs : `fixture` en dev uniquement, `stripe` pour la cible production, `mepaye` bloqué | Paiement réel immédiat, Mepaye seul | Aucune clé ni autorisation de production ; `fixture` interdit en prod par la config | oui | proposée | aucun (défaut) |
-| D-005 | 2026-12-18 | Fournisseur eSIM : `fixture` en dev, `airalo` v2 codé pour la cible | eSIM Go, eSIM Access, MegaEsim, fournisseur direct | Airalo dispose d'une API partenaires publique documentée (v2, commandes, catalogue, webhooks) | oui (adaptateur) | proposée | aucun (défaut) |
+| D-005 | 2026-12-18 | Fournisseur eSIM : `fixture` en dev, `airalo` v2 codé pour la cible | eSIM Go, eSIM Access, MegaEsim, fournisseur direct | Airalo dispose d'une API partenaires publique documentée (v2, commandes, catalogue, webhooks) | oui (adaptateur) | remplacée par D-014 pour la cible production (Airalo conservé comme adaptateur alternatif) | aucun (défaut) |
 | D-006 | 2026-12-18 | Sessions opaques en cookie HttpOnly + hash en base (pas de JWT) | JWT, stockage local | Révocation immédiate, pas de secret de signature | oui | proposée | aucun (défaut) |
 | D-007 | 2026-12-18 | Livraison eSIM chiffrée au repos AES-256-GCM, affichée via token de capacité ou compte propriétaire | Stockage en clair, envoi e-mail uniquement | Protéger les identifiants eSIM ; pas d'envoi e-mail disponible | oui | proposée | aucun (défaut) |
 | D-008 | 2026-12-18 | Back-office avec deux rôles staff (`support`, `admin`), remboursement admin uniquement avec confirmation par référence | Admin unique, pas de back-office | Séparation des devoirs minimale sur une action financière | oui | proposée | aucun (défaut) |
@@ -17,6 +17,7 @@ Toutes les décisions ci-dessous sont datées du **2026-12-18**. Sauf mention co
 | D-010 | 2026-12-18 | SEO hors périmètre : routes publiques et `robots.txt` préparés, handoff vers `/seo` | Produire un audit/stratégie SEO dans `/saas` | Règle explicite du dépôt (`AGENTS.md`) | oui | proposée | aucun (défaut) |
 | D-011 | 2026-12-18 | Aucune action externe (compte, dépense, publication, paiement réel, déploiement) sans autorisation | — | Règle explicite du dépôt ; aucune autorisation reçue | — | adoptée | règle du dépôt |
 | D-012 | 2026-12-19 | MePAYE retenu comme agrégateur de paiement cible ; adaptateur et webhook production implémentés, refunds manuels | Stripe seul, nouveau prestataire, paiement réel immédiat | Demande explicite du propriétaire et documentation officielle `mepaye.com/developpeur/docs` consultée ; aucun compte/clé/transaction réelle | oui | proposée | propriétaire (choix MePAYE) |
+| D-014 | 2026-12-19 | EchoRoam Wholesale retenu comme fournisseur eSIM cible ; Yesim abandonné et retiré du code | Yesim Partner API, Airalo seul, eSIM Access direct | Choix explicite du propriétaire et documentation officielle `echoroam.com/wholesale/docs` consultée ; aucun appel réel ni achat effectué | oui | proposée | propriétaire |
 
 ## Détail des décisions structurantes
 
@@ -159,6 +160,18 @@ Toutes les décisions ci-dessous sont datées du **2026-12-18**. Sauf mention co
 - **Réversibilité** : oui (adaptateur isolé).
 - **Validation requise** : propriétaire (ouverture du compte, KYC, clés, test réel et autorisation d'encaissement).
 
+### D-014 — EchoRoam Wholesale comme fournisseur eSIM cible (Yesim abandonné)
+
+- **Contexte** : le propriétaire fournit une capture du panneau Wholesale EchoRoam (clé API, webhook, endpoints) et demande : « on va intégrer ça là et laisser tomber yesim ».
+- **Options comparées** : EchoRoam Wholesale (`SUPPLIER_PROVIDER=echoroam`) ; Yesim Partner API (adaptateur existant) ; Airalo seul.
+- **Décision** : intégrer EchoRoam Wholesale via son API REST officielle (`https://echoroam.com/api/open/v1`) : catalogue `POST /package/list` paginé, commande synchrone idempotente `POST /esim/order/create` (`transactionId` = référence TrekSIM, `maxPrice` en garde-fou, `periodNum` pour les journaliers), suivi `POST /esim/query`, solde `GET /balance`, top-up/cancel dans l'adaptateur, webhook signé vérifié avant relance du provisioning. L'adaptateur, la synchronisation, la configuration et le cron Yesim sont retirés du code ; la synchronisation EchoRoam désactive aussi les anciennes offres des autres fournisseurs.
+- **Justification** : documentation officielle publique (`echoroam.com/wholesale/docs`) décrivant l'enveloppe, l'idempotence, les codes d'erreur et la signature `t.body` ; catalogue volumineux (pays et passes régionaux, forfaits totaux et journaliers) ; pas de jeton Yesim jamais fourni.
+- **Sources** : documentation EchoRoam Wholesale consultée le 19 déc. 2026 ; `app/src/integrations/supplier/echoroam.js`, `app/src/services/sync-echoroam.js`, `app/scripts/sync-echoroam.js`, webhook `POST /api/webhooks/echoroam`, tests unitaires/synchronisation/intégration (19 déc. 2026).
+- **Conséquences et risques** : wallet **prépayé en USD** (recharge préalable requise, montants minima documentés par EchoRoam à confirmer dans le tableau de bord) — sans solde, toute commande échoue en `INSUFFICIENT_BALANCE` ; prix catalogue en USD convertis au taux FX configuré, prix plancher = coût (aucun prix public fournisseur dans la doc consultée, hors champ optionnel), prix de vente initial dynamique selon taille/coût du forfait avec arrondi en ,90 € (les exemples de prix du marché fournis par le propriétaire sont indicatifs, seul le coût live de la synchro fait foi) ; la clé visible sur la capture du 19 déc. 2026 est à considérer comme exposée : le propriétaire doit la révoquer/renouveler et ne jamais la recopier dans une conversation ou le dépôt ; intégration non testée contre le service réel.
+- **Conditions pour changer d'avis** : conditions commerciales réelles non conformes, wallet ou catalogue indisponible, ou échec du test réel autorisé.
+- **Réversibilité** : oui (adaptateur isolé ; Airalo et fixture conservés).
+- **Validation requise** : propriétaire (révocation/renouvellement de la clé exposée, recharge du wallet, test réel de catalogue puis de commande à faible montant, plafond de dépôt).
+
 ## Hypothèses par défaut (champs omis)
 
 | ID | Hypothèse | Pourquoi ce défaut prudent | Effet si faux | À confirmer |
@@ -166,7 +179,7 @@ Toutes les décisions ci-dessous sont datées du **2026-12-18**. Sauf mention co
 | H-001 | Marché de vente : francophones (France/Belgique/Luxembourg/Suisse/Canada), établissement à déterminer ; interface FR, prix EUR | L'idée est exprimée en français ; l'EUR limite les conversions | Obligations légales, TVA, mentions et langues à revoir ; devise à changer | Pays d'établissement, marchés cibles, langues |
 | H-002 | Vente B2C uniquement, pas de B2B au MVP | Parcours le plus simple à valider | Besoin d'un espace pro, devis, facturation | Type de clientèle |
 | H-003 | Paiement unique par carte via Stripe (cible), pas d'abonnement | Standard du e-commerce eSIM ; Stripe documenté publiquement | Intégration paiement à refaire ou compléter | Prestataire de paiement et moyens acceptés |
-| H-004 | Fournisseur eSIM cible : Airalo v2 (repli eSIM Go / MegaEsim) | Documentation API publique disponible | Mapping commande/catalogue à adapter | Fournisseur retenu et conditions commerciales |
+| H-004 | Fournisseur eSIM cible : EchoRoam Wholesale (D-014, 19 déc. 2026) ; repli Airalo v2 | Choix explicite du propriétaire + documentation API publique disponible | Mapping commande/catalogue et wallet USD à adapter | Conditions commerciales réelles et test réel |
 | H-005 | Aucun e-mail transactionnel au MVP ; lien de suivi affiché à l'écran | Aucun domaine ni fournisseur d'e-mail | Expérience incomplète (perte du lien si l'utilisateur ferme l'onglet) ; récupération de compte impossible | Fournisseur e-mail, domaine, adresse d'expédition |
 | H-006 | Aucun analytics ni cookie traceur ; seuls cookies techniques session/CSRF | Respect de la vie privée et absence de CMP | Consentement et politique cookies à revoir si des traceurs sont ajoutés | Besoin de mesure d'audience |
 | H-007 | Identité légale, adresse, e-mail pro, hébergeur et régime TVA non renseignés → placeholders | Ne rien inventer | Textes juridiques inexploitables en l'état | Toutes les mentions légales et fiscales |

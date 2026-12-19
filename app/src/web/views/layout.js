@@ -1,21 +1,8 @@
-import fs from 'node:fs';
-import path from 'node:path';
-import crypto from 'node:crypto';
-import { fileURLToPath } from 'node:url';
 import { escapeHtml } from '../html.js';
+import { ASSET_VERSIONS } from '../../generated.js';
 
-const PUBLIC_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../public');
-
-function assetVersion(file) {
-  try {
-    return crypto.createHash('sha256').update(fs.readFileSync(path.join(PUBLIC_DIR, file))).digest('hex').slice(0, 10);
-  } catch {
-    return '1';
-  }
-}
-
-const CSS_VERSION = assetVersion('styles.css');
-const JS_VERSION = assetVersion('app.js');
+const CSS_VERSION = ASSET_VERSIONS.css;
+const JS_VERSION = ASSET_VERSIONS.js;
 
 export function layout({ title, description = '', user = null, csrfToken = '', demoCatalog = false, content = '', noindex = false, bodyClass = '' }) {
   const staff = user && (user.role === 'admin' || user.role === 'support');

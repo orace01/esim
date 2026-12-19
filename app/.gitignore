@@ -7,3 +7,9 @@ data/*.sqlite-shm
 *.log
 test-results/
 tests/__pycache__/
+
+# Cloudflare Wrangler local
+.dev.vars
+.dev.vars.*
+!.dev.vars.example
+.wrangler/

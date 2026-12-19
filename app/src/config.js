@@ -41,6 +41,7 @@ export function loadConfig(env = process.env) {
     paymentProvider: env.PAYMENT_PROVIDER || 'fixture',
     supplierProvider: env.SUPPLIER_PROVIDER || 'fixture',
     allowFixturePayments: env.ALLOW_FIXTURE_PAYMENTS === '1',
+    autoSeedDemo: env.AUTO_SEED_DEMO === '1',
     trustProxy: env.TRUST_PROXY === '1',
     sessionTtlDays: Number.parseInt(env.SESSION_TTL_DAYS || '30', 10),
     stripeSecretKey: env.STRIPE_SECRET_KEY || '',
@@ -53,8 +54,9 @@ export function loadConfig(env = process.env) {
     airaloBaseUrl: (env.AIRALO_BASE_URL || 'https://partners-api.airalo.com').replace(/\/$/, ''),
     airaloBrandSettingsName: env.AIRALO_BRAND_SETTINGS_NAME || '',
     airaloLanguage: env.AIRALO_LANGUAGE || 'fr',
-    yesimApiToken: env.YESIM_API_TOKEN || '',
-    yesimBaseUrl: (env.YESIM_BASE_URL || 'https://partners-api.yesim.biz').replace(/\/$/, ''),
+    echoroamApiKey: env.ECHOROAM_API_KEY || '',
+    echoroamBaseUrl: (env.ECHOROAM_BASE_URL || 'https://echoroam.com/api/open/v1').replace(/\/$/, ''),
+    echoroamWebhookSecret: env.ECHOROAM_WEBHOOK_SECRET || '',
     supportEmail: env.SUPPORT_EMAIL || '',
     legalContactEmail: env.LEGAL_CONTACT_EMAIL || '',
   };
@@ -110,21 +112,23 @@ export function validateRuntimeConfig(config) {
     if (!config.airaloClientId || !config.airaloClientSecret) {
       errors.push('Airalo sélectionné mais AIRALO_CLIENT_ID ou AIRALO_CLIENT_SECRET manquant.');
     }
-  } else if (config.supplierProvider === 'yesim') {
-    if (!config.yesimApiToken || /\s/.test(config.yesimApiToken)) {
-      errors.push('Yesim sélectionné mais YESIM_API_TOKEN manquant ou invalide.');
+  } else if (config.supplierProvider === 'echoroam') {
+    if (!config.echoroamApiKey || /\s/.test(config.echoroamApiKey) || !/^wk_[A-Za-z0-9_-]+$/.test(config.echoroamApiKey)) {
+      errors.push('EchoRoam sélectionné mais ECHOROAM_API_KEY manquant ou invalide.');
+    } else if (config.production && !config.echoroamApiKey.startsWith('wk_live_')) {
+      errors.push('ECHOROAM_API_KEY doit être une clé live (wk_live_) en production.');
     }
     let baseValid = false;
     try {
-      const parsed = new URL(config.yesimBaseUrl || '');
+      const parsed = new URL(config.echoroamBaseUrl || '');
       baseValid = parsed.protocol === 'http:' || parsed.protocol === 'https:';
     } catch {
       baseValid = false;
     }
     if (!baseValid) {
-      errors.push('YESIM_BASE_URL doit être une URL http(s) valide.');
-    } else if (config.production && !String(config.yesimBaseUrl).startsWith('https://')) {
-      errors.push('YESIM_BASE_URL doit être en HTTPS en production.');
+      errors.push('ECHOROAM_BASE_URL doit être une URL http(s) valide.');
+    } else if (config.production && !String(config.echoroamBaseUrl).startsWith('https://')) {
+      errors.push('ECHOROAM_BASE_URL doit être en HTTPS en production.');
     }
   } else {
     errors.push(`Fournisseur eSIM inconnu : ${config.supplierProvider}`);

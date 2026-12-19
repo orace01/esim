@@ -1,4 +1,4 @@
-import { openDb } from '../src/db.js';
+import { openDb } from '../src/db-node.js';
 import { loadConfig, loadEnvFiles, validateRuntimeConfig } from '../src/config.js';
 import { createPaymentProvider } from '../src/integrations/payment/index.js';
 import { reconcilePendingMepayePayments } from '../src/services/payments.js';

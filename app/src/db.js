@@ -1,10 +1,4 @@
 import crypto from 'node:crypto';
-import fs from 'node:fs';
-import path from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
-import { fileURLToPath } from 'node:url';
-
-const schemaPath = path.join(path.dirname(fileURLToPath(import.meta.url)), 'schema.sql');
 
 export function nowIso() {
   return new Date().toISOString();
@@ -14,17 +8,8 @@ export function newId() {
   return crypto.randomUUID();
 }
 
-export function openDb(databasePath) {
-  if (databasePath !== ':memory:') {
-    fs.mkdirSync(path.dirname(databasePath), { recursive: true });
-  }
-  const db = new DatabaseSync(databasePath);
-  db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;');
-  db.exec(fs.readFileSync(schemaPath, 'utf8'));
-  return db;
-}
-
 export function tx(db, fn) {
+  if (typeof db.transactionSync === 'function') return db.transactionSync(fn);
   db.exec('BEGIN IMMEDIATE');
   try {
     const result = fn();

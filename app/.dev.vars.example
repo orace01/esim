@@ -1,0 +1,16 @@
+# Configuration locale pour `wrangler dev` uniquement.
+# Copier ce fichier vers .dev.vars (ignoré par Git) et remplacer les valeurs.
+# Ne jamais committer de vrai secret ni le coller dans une conversation.
+
+APP_ENV=development
+APP_URL=http://127.0.0.1:8787
+# openssl rand -base64 32
+APP_ENCRYPTION_KEY=<cle-base64-de-32-octets>
+PAYMENT_PROVIDER=fixture
+ALLOW_FIXTURE_PAYMENTS=1
+SUPPLIER_PROVIDER=fixture
+TRUST_PROXY=0
+AUTO_SEED_DEMO=1
+# Jeton à usage unique pour créer le premier admin via POST /api/admin/bootstrap
+# (laisser vide ou retirer après utilisation en production)
+ADMIN_BOOTSTRAP_TOKEN=<jeton-aleatoire-local>

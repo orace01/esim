@@ -953,3 +953,85 @@ test('garde-fous de production : catalogue de démonstration refusé', () => {
   assert.deepEqual(validateRuntimeConfig(prodConfig), []);
   assert.throws(() => assertCatalogAllowedInProduction(db, prodConfig), (error) => error.code === 'DEMO_CATALOG_IN_PRODUCTION');
 });
+
+test('webhook EchoRoam : signature requise et reprise idempotente après échec de livraison', async () => {
+  const webhookSecret = 'secret_webhook_echoroam_factice';
+  let attempts = 0;
+  const fakeEchoRoam = {
+    name: 'echoroam',
+    demo: false,
+    async findOrderByReference() { return null; },
+    async orderPackage({ order }) {
+      attempts += 1;
+      if (attempts === 1) {
+        throw Object.assign(new Error('En préparation.'), { code: 'SUPPLIER_PENDING' });
+      }
+      const lpa = 'LPA:1$smdp.test$CODE-WEBHOOK';
+      return {
+        supplierOrderId: 'B-WEBHOOK-1',
+        supplierSimId: '8965012602090587001',
+        delivery: {
+          provider: 'echoroam', demo: false, iccid: '8965012602090587001', lpa, qrPayload: lpa,
+          smdpAddress: 'smdp.test', matchingId: 'CODE-WEBHOOK', activationCode: 'CODE-WEBHOOK', apn: 'internet',
+          providerQrCodeUrl: null, installUrl: 'https://echoroam.test/install?iccid=8965012602090587001',
+          directAppleUrl: null, directAndroidUrl: null,
+          manualInstructions: 'Instructions de test.', note: 'eSIM EchoRoam de test.',
+        },
+      };
+    },
+  };
+  const echoCtx = await startTestApp({
+    configOverrides: {
+      supplierProvider: 'echoroam',
+      echoroamApiKey: 'wk_test_factice',
+      echoroamBaseUrl: 'https://echoroam.test/api/open/v1',
+      echoroamWebhookSecret: webhookSecret,
+    },
+    supplier: fakeEchoRoam,
+  });
+  try {
+    const client = new Client(echoCtx.base);
+    const placed = await placeDemoOrder(client, 'demo-portugal-1go-7j', 'webhook-echoroam@example.test');
+    await confirmDemoOrder(client, placed);
+    const orderRow = () => echoCtx.db.prepare('SELECT * FROM orders WHERE email = ? ORDER BY created_at DESC LIMIT 1').get('webhook-echoroam@example.test');
+    for (let i = 0; i < 40 && orderRow()?.status !== 'provision_failed'; i += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    const order = orderRow();
+    assert.equal(order.status, 'provision_failed');
+    assert.equal(attempts, 1);
+
+    const sendWebhook = (payload, secret = webhookSecret) => {
+      const body = JSON.stringify(payload);
+      const t = Math.floor(Date.now() / 1000);
+      return client.request('POST', '/api/webhooks/echoroam', {
+        body,
+        headers: {
+          'content-type': 'application/json',
+          'echoroam-signature': `t=${t},v1=${hmacSha256Hex(secret, `${t}.${body}`)}`,
+        },
+      });
+    };
+
+    const invalid = await sendWebhook({ type: 'esim.fulfilled', transactionId: order.reference }, 'mauvais_secret');
+    assert.equal(invalid.status, 401);
+    assert.equal(orderRow().status, 'provision_failed');
+    assert.equal(attempts, 1);
+    assert.equal((await sendWebhook({ type: 'webhook.test' })).status, 200);
+    assert.equal(attempts, 1);
+
+    const fulfilled = await sendWebhook({ type: 'esim.fulfilled', transactionId: order.reference, orderNo: 'B-WEBHOOK-1' });
+    assert.equal(fulfilled.status, 200);
+    assert.equal(attempts, 2);
+    assert.equal(orderRow().status, 'provisioned');
+    const esim = echoCtx.db.prepare('SELECT * FROM esims WHERE order_id = ?').get(order.id);
+    assert.equal(esim.supplier, 'echoroam');
+    assert.equal(decryptJson(esim.delivery_enc, echoCtx.config.encryptionKey).iccid, '8965012602090587001');
+
+    const replay = await sendWebhook({ type: 'esim.fulfilled', transactionId: order.reference, orderNo: 'B-WEBHOOK-1' });
+    assert.equal(replay.status, 200);
+    assert.equal(attempts, 2, 'le rejeu ne doit pas recommander une eSIM');
+  } finally {
+    await echoCtx.close();
+  }
+});

@@ -1,5 +1,5 @@
 import readline from 'node:readline';
-import { openDb } from '../src/db.js';
+import { openDb } from '../src/db-node.js';
 import { loadConfig, loadEnvFiles, validateRuntimeConfig } from '../src/config.js';
 import { createUser } from '../src/services/auth.js';
 import { audit } from '../src/db.js';

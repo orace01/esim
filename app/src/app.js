@@ -2,6 +2,8 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import QRCode from 'qrcode';
+import QRCodeCore from 'qrcode/lib/core/qrcode.js';
+import SvgTag from 'qrcode/lib/renderer/svg-tag.js';
 import { APP_ROOT, COOKIE_CSRF, COOKIE_SESSION, TERMS_VERSION } from './config.js';
 import { audit, getSetting, newId, nowIso, tx } from './db.js';
 import { randomToken, sha256Hex, timingSafeEqualStr } from './lib/crypto.js';
@@ -15,7 +17,9 @@ import { createSupportTicket, listTickets, updateTicket } from './services/suppo
 import { getCatalogStats, listAdminDestinations, listAdminPackages, updatePackageSalePrice, setPackageActive, setDestinationActive, listUsersForAdmin, updateUserRole } from './services/catalog.js';
 import { verifyStripeSignature } from './integrations/payment/stripe.js';
 import { verifyMepayeSignature } from './integrations/payment/mepaye.js';
+import { verifyEchoRoamSignature } from './integrations/supplier/echoroam.js';
 import { escapeHtml } from './web/html.js';
+import { LEGAL_CONTENT } from './generated.js';
 import { layout } from './web/views/layout.js';
 import { errorPage } from './web/views/error.js';
 import { homePage, destinationsPage, destinationPage, checkoutPage, contactPage, legalPage, demoPaymentPage } from './web/views/public.js';
@@ -33,8 +37,8 @@ const LEGAL_DOCS = {
 };
 
 const STATIC_FILES = {
-  '/static/styles.css': { file: 'styles.css', type: 'text/css; charset=utf-8' },
-  '/static/app.js': { file: 'app.js', type: 'text/javascript; charset=utf-8' },
+  '/static/styles.css': { file: 'static/styles.css', type: 'text/css; charset=utf-8' },
+  '/static/app.js': { file: 'static/app.js', type: 'text/javascript; charset=utf-8' },
 };
 
 const SECURITY_HEADERS = {
@@ -76,6 +80,8 @@ function cookieHeader(name, value, { maxAge, secure, httpOnly = true, sameSite =
 }
 
 function clientIp(req, config) {
+  const cloudflareIp = req.headers['cf-connecting-ip'];
+  if (typeof cloudflareIp === 'string' && cloudflareIp.trim()) return cloudflareIp.trim();
   if (config.trustProxy) {
     const forwarded = req.headers['x-forwarded-for'];
     if (typeof forwarded === 'string' && forwarded.trim()) return forwarded.split(',')[0].trim();
@@ -151,17 +157,18 @@ async function buildQrDataUrl(payload) {
   try {
     return await QRCode.toDataURL(payload, { errorCorrectionLevel: 'M', margin: 1, width: 264 });
   } catch {
-    return null;
+    // Le build navigateur de qrcode exige un canvas ; dans Workers on rend le QR en SVG.
+    try {
+      const qr = QRCodeCore.create(payload, { errorCorrectionLevel: 'M' });
+      const svg = SvgTag.render(qr, { margin: 1, width: 264 });
+      return `data:image/svg+xml;base64,${Buffer.from(svg, 'utf8').toString('base64')}`;
+    } catch {
+      return null;
+    }
   }
 }
 
-function legalFilePath(slug) {
-  const safe = String(slug || '');
-  if (!Object.prototype.hasOwnProperty.call(LEGAL_DOCS, safe)) return null;
-  return path.join(APP_ROOT, 'legal', `${safe}.md`);
-}
-
-export function createApp({ config, db, supplier, paymentProvider, logger: log = logger }) {
+export function createApp({ config, db, supplier, paymentProvider, logger: log = logger, background = null }) {
   const limiter = createRateLimiter();
   const publicDir = path.join(APP_ROOT, 'public');
   const mepayeReturnSync = new Map();
@@ -188,8 +195,14 @@ export function createApp({ config, db, supplier, paymentProvider, logger: log =
     return pumping;
   }
 
+  const runInBackground = background || ((promise) => {
+    Promise.resolve(promise).catch((error) => {
+      log.error('background.task_failed', { code: publicErrorCode(error) });
+    });
+  });
+
   function schedulePump() {
-    setImmediate(() => { pumpJobs(); });
+    runInBackground(pumpJobs());
   }
 
   async function syncPendingMepayeOnVisit(order) {
@@ -442,6 +455,84 @@ export function createApp({ config, db, supplier, paymentProvider, logger: log =
         log.error('webhook.mepaye.processing_failed', { paymentId: providerPaymentId, event: eventName, code: publicErrorCode(error) });
         const clientError = ['AMOUNT_MISMATCH', 'ORDER_PROVIDER_MISMATCH', 'PAYMENT_ID_MISMATCH', 'REFERENCE_MISMATCH', 'TEST_PAYMENT_IN_PRODUCTION'].includes(error.code);
         h.json(clientError ? 400 : error.code === 'PAYMENT_NOT_FOUND' ? 404 : 500, { error: error.code === 'PAYMENT_NOT_FOUND' ? 'payment_not_found' : 'processing_failed' });
+      }
+      return;
+    }
+
+    // ---------- EchoRoam webhook (raw body, HMAC verified, idempotent retry) ----------
+    if (pathname === '/api/webhooks/echoroam' && method === 'POST') {
+      if (config.supplierProvider !== 'echoroam' || !config.echoroamWebhookSecret) {
+        h.json(404, { error: 'not_found' });
+        return;
+      }
+      const raw = await readRawBody(req, 1024 * 1024);
+      const verified = verifyEchoRoamSignature(raw, req.headers['echoroam-signature'], config.echoroamWebhookSecret);
+      if (!verified.valid) {
+        log.warn('webhook.echoroam.invalid_signature', { reason: verified.reason });
+        h.json(401, { error: 'invalid_signature' });
+        return;
+      }
+      let event;
+      try {
+        event = JSON.parse(raw.toString('utf8'));
+      } catch {
+        h.json(400, { error: 'invalid_event' });
+        return;
+      }
+      const eventType = String(event?.type || event?.event || event?.eventType || event?.name || '');
+      if (eventType === 'webhook.test') {
+        h.json(200, { received: true });
+        return;
+      }
+      if (eventType !== 'esim.fulfilled') {
+        h.json(200, { received: true, ignored: true });
+        return;
+      }
+      try {
+        const containers = [event, event?.data, event?.obj, event?.order]
+          .filter((value) => value && typeof value === 'object');
+        const candidates = [];
+        for (const container of containers) {
+          candidates.push(container, container.esim, Array.isArray(container.esimList) ? container.esimList[0] : null);
+        }
+        const pick = (...keys) => {
+          for (const candidate of candidates) {
+            if (!candidate || typeof candidate !== 'object') continue;
+            for (const key of keys) {
+              if (candidate[key] !== undefined && candidate[key] !== null && String(candidate[key]).trim()) return String(candidate[key]).trim();
+            }
+          }
+          return '';
+        };
+        const transactionId = pick('transactionId', 'transaction_id');
+        const supplierOrderId = pick('orderNo', 'order_no', 'orderId', 'order_id');
+        const iccid = pick('iccid');
+        let order = null;
+        if (transactionId) {
+          order = db.prepare('SELECT * FROM orders WHERE reference = ?').get(transactionId) || null;
+        }
+        if (!order && supplierOrderId) {
+          order = db.prepare(`
+            SELECT o.* FROM esims e JOIN orders o ON o.id = e.order_id
+            WHERE e.supplier = 'echoroam' AND (e.supplier_order_id = ? OR e.supplier_sim_id = ?)
+          `).get(supplierOrderId, supplierOrderId) || null;
+        }
+        if (!order && iccid) {
+          order = db.prepare(`
+            SELECT o.* FROM esims e JOIN orders o ON o.id = e.order_id
+            WHERE e.supplier = 'echoroam' AND (e.supplier_sim_id = ? OR e.supplier_order_id = ?)
+          `).get(iccid, iccid) || null;
+        }
+        if (!order) {
+          log.warn('webhook.echoroam.order_not_found', { hasTransactionId: Boolean(transactionId), hasSupplierOrderId: Boolean(supplierOrderId), hasIccid: Boolean(iccid) });
+          h.json(200, { received: true, ignored: true });
+          return;
+        }
+        await attemptProvisioning(db, config, supplier, order.id);
+        h.json(200, { received: true });
+      } catch (error) {
+        log.error('webhook.echoroam.processing_failed', { code: publicErrorCode(error) });
+        h.json(500, { error: 'processing_failed' });
       }
       return;
     }
@@ -739,12 +830,11 @@ export function createApp({ config, db, supplier, paymentProvider, logger: log =
     if (legalMatch) {
       const slug = legalMatch[1];
       const title = LEGAL_DOCS[slug];
-      const file = legalFilePath(slug);
-      if (!title || !file || !fs.existsSync(file)) {
+      if (!title || !Object.prototype.hasOwnProperty.call(LEGAL_CONTENT, slug)) {
         h.renderError(404, 'Document introuvable', 'Ce document juridique n’est pas disponible.');
         return;
       }
-      const markdown = await fs.promises.readFile(file, 'utf8');
+      const markdown = LEGAL_CONTENT[slug];
       h.render({
         title,
         description: `${title} — TrekSIM (version de travail).`,

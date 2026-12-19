@@ -1,13 +1,16 @@
 #!/usr/bin/env python3
-"""Parcours critique E2E TrekSIM (serveur local, fixtures, aucun débit réel).
+"""Parcours critique E2E TrekSIM (fixtures, aucun débit réel).
 
-Lance un serveur Node sur un port libre avec une base SQLite temporaire,
+Lance soit le serveur Node (SQLite temporaire) soit le Worker Cloudflare local
+(`--worker` / E2E_BACKEND=worker, Durable Object SQLite + assets statiques Wrangler),
 puis pilote Chromium via Playwright. Aucune donnée réelle, aucun secret affiché.
 """
 import base64
+import json
 import os
 import secrets
 import shutil
+import signal
 import socket
 import subprocess
 import sys
@@ -51,7 +54,44 @@ def run_node(args, env, timeout=30):
     return result.stdout
 
 
+def worker_vars(base: str, bootstrap_token: str) -> list[str]:
+    values = {
+        "APP_ENV": "development",
+        "APP_URL": base,
+        "APP_ENCRYPTION_KEY": base64.b64encode(secrets.token_bytes(32)).decode(),
+        "PAYMENT_PROVIDER": "fixture",
+        "ALLOW_FIXTURE_PAYMENTS": "1",
+        "SUPPLIER_PROVIDER": "fixture",
+        "TRUST_PROXY": "0",
+        "AUTO_SEED_DEMO": "1",
+        "ADMIN_BOOTSTRAP_TOKEN": bootstrap_token,
+    }
+    args: list[str] = []
+    for key, value in values.items():
+        args.extend(["--var", f"{key}:{value}"])
+    return args
+
+
+def bootstrap_admin(base: str, bootstrap_token: str, email: str, password: str) -> None:
+    payload = json.dumps({"email": email, "password": password}).encode("utf-8")
+    request = urllib.request.Request(
+        base + "/api/admin/bootstrap",
+        data=payload,
+        headers={"Content-Type": "application/json", "Authorization": f"Bearer {bootstrap_token}"},
+        method="POST",
+    )
+    with urllib.request.urlopen(request, timeout=15) as response:
+        if response.status != 201:
+            raise RuntimeError(f"Bootstrap admin inattendu : HTTP {response.status}")
+
+
 def main() -> int:
+    backend = os.environ.get("E2E_BACKEND", "node").lower()
+    if "--worker" in sys.argv:
+        backend = "worker"
+    if backend not in ("node", "worker"):
+        raise SystemExit(f"Backend E2E inconnu : {backend}")
+
     tmpdir = Path(tempfile.mkdtemp(prefix="treksim-e2e-"))
     db_path = tmpdir / "e2e.sqlite"
     port = free_port()
@@ -61,24 +101,31 @@ def main() -> int:
     member_email = "voyageur-e2e@example.test"
     member_password = "Membre-E2E-" + secrets.token_urlsafe(18)
 
-    env = os.environ.copy()
-    env.update({
-        "APP_ENV": "development",
-        "PORT": str(port),
-        "APP_URL": base,
-        "DATABASE_PATH": str(db_path),
-        "APP_ENCRYPTION_KEY": base64.b64encode(secrets.token_bytes(32)).decode(),
-        "PAYMENT_PROVIDER": "fixture",
-        "ALLOW_FIXTURE_PAYMENTS": "1",
-        "SUPPLIER_PROVIDER": "fixture",
-        "TRUST_PROXY": "0",
-    })
+    console_errors: list[str] = []
+    failed_requests: list[str] = []
+    proc = None
+    server_log = None
+    worker_group = False
+    try:
+        if backend == "node":
+            env = os.environ.copy()
+            env.update({
+                "APP_ENV": "development",
+                "PORT": str(port),
+                "APP_URL": base,
+                "DATABASE_PATH": str(db_path),
+                "APP_ENCRYPTION_KEY": base64.b64encode(secrets.token_bytes(32)).decode(),
+                "PAYMENT_PROVIDER": "fixture",
+                "ALLOW_FIXTURE_PAYMENTS": "1",
+                "SUPPLIER_PROVIDER": "fixture",
+                "TRUST_PROXY": "0",
+            })
 
-    seed_env = env.copy()
-    seed_env["ADMIN_EMAIL"] = admin_email
-    seed_env["ADMIN_PASSWORD"] = admin_password
-    run_node(["--input-type=module", "-e", """
-import { openDb } from './src/db.js';
+            seed_env = env.copy()
+            seed_env["ADMIN_EMAIL"] = admin_email
+            seed_env["ADMIN_PASSWORD"] = admin_password
+            run_node(["--input-type=module", "-e", """
+import { openDb } from './src/db-node.js';
 import { seedDemo } from './scripts/seed-demo.js';
 import { createUser } from './src/services/auth.js';
 const db = openDb(process.env.DATABASE_PATH);
@@ -87,12 +134,32 @@ await createUser(db, { email: process.env.ADMIN_EMAIL, password: process.env.ADM
 db.close();
 """], seed_env)
 
-    server_log = open(tmpdir / "server.log", "w")
-    proc = subprocess.Popen(["node", "server.js"], cwd=APP_DIR, env=env, stdout=server_log, stderr=subprocess.STDOUT)
-    console_errors: list[str] = []
-    failed_requests: list[str] = []
-    try:
-        wait_healthz(base, proc)
+            server_log = open(tmpdir / "server.log", "w")
+            proc = subprocess.Popen(["node", "server.js"], cwd=APP_DIR, env=env, stdout=server_log, stderr=subprocess.STDOUT)
+            wait_healthz(base, proc)
+        else:
+            token = secrets.token_urlsafe(24)
+            wrangler = APP_DIR / "node_modules" / ".bin" / "wrangler"
+            if not wrangler.exists():
+                raise RuntimeError("Wrangler introuvable : lancez npm install dans app/.")
+            wrangler_env = os.environ.copy()
+            wrangler_env["WRANGLER_HIDE_BANNER"] = "true"
+            wrangler_env["NO_COLOR"] = "1"
+            server_log = open(tmpdir / "worker.log", "w")
+            cmd = [
+                str(wrangler), "dev",
+                "--ip", "127.0.0.1",
+                "--port", str(port),
+                "--persist-to", str(tmpdir / "wrangler-state"),
+                *worker_vars(base, token),
+            ]
+            proc = subprocess.Popen(
+                cmd, cwd=APP_DIR, env=wrangler_env, stdout=server_log, stderr=subprocess.STDOUT,
+                start_new_session=True,
+            )
+            worker_group = True
+            wait_healthz(base, proc, timeout=60.0)
+            bootstrap_admin(base, token, admin_email, admin_password)
         with sync_playwright() as p:
             browser = p.chromium.launch()
             context = browser.new_context(viewport={"width": 1280, "height": 900}, locale="fr-FR")
@@ -332,17 +399,31 @@ db.close();
 
         assert not console_errors, f"Erreurs JavaScript : {console_errors}"
         assert not failed_requests, f"Requêtes échouées : {failed_requests}"
-        print("E2E OK — accueil, destination, commande invité, paiement démo, livraison QR, compte, admin.")
+        print(f"E2E OK ({backend}) — accueil, destination, commande invité, paiement démo, livraison QR, compte, admin.")
         if os.environ.get("E2E_SCREENSHOTS"):
             print(f"Captures : {tmpdir}")
         return 0
     finally:
-        proc.terminate()
-        try:
-            proc.wait(timeout=5)
-        except subprocess.TimeoutExpired:
-            proc.kill()
-        server_log.close()
+        if proc is not None:
+            if worker_group:
+                try:
+                    os.killpg(os.getpgid(proc.pid), signal.SIGTERM)
+                except ProcessLookupError:
+                    pass
+            else:
+                proc.terminate()
+            try:
+                proc.wait(timeout=8)
+            except subprocess.TimeoutExpired:
+                if worker_group:
+                    try:
+                        os.killpg(os.getpgid(proc.pid), signal.SIGKILL)
+                    except ProcessLookupError:
+                        pass
+                else:
+                    proc.kill()
+        if server_log is not None:
+            server_log.close()
         if not os.environ.get("E2E_SCREENSHOTS"):
             shutil.rmtree(tmpdir, ignore_errors=True)
 

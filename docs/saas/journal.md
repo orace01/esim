@@ -264,3 +264,32 @@ Tenir ce journal à jour pour permettre la reprise après interruption. Chaque e
 - **Problèmes / blocages** : aucun `YESIM_API_TOKEN` dans l'environnement local ni dans Vercel ; API Yesim réelle non testée ; catalogue Yesim non synchronisé ; `APP_ENV=production` toujours impossible (base éphémère, domaine final, secret MePAYE à renouveler, catalogue réel à synchroniser).
 - **Statut global** : codé et testé en local (fixtures) ; en attente du jeton et de l'accord explicite pour tout appel réel.
 - **Prochaine action** : propriétaire → fournir `YESIM_API_TOKEN` par canal sécurisé, confirmer le solde/plafond Yesim et autoriser la synchronisation du catalogue puis un test de livraison ; renouveler `MEPAYE_API_KEY`/`MEPAYE_WEBHOOK_SECRET` et basculer le webhook MePAYE vers le domaine final.
+
+---
+
+## 2026-12-19 — Fournisseur eSIM EchoRoam (remplace Yesim)
+
+- **Demande propriétaire** : « EchoRoam. on va intégrer ça là et laisser tomber yesim » (capture du panneau Wholesale : clé API, webhook signé, endpoints `/package/list`, `/esim/order/create`, `/esim/query`, top-up, cancel, balance).
+- **Inspecté** : documentation officielle EchoRoam Wholesale (`echoroam.com/wholesale/docs`) — base `https://echoroam.com/api/open/v1`, auth Bearer `wk_live_…`, enveloppe `{success,errorCode,errorMsg,obj}`, prix en 1/10000 USD, idempotence `transactionId`, commande synchrone, webhook `EchoRoam-Signature: t=…,v1=HMAC(secret, "t.body")` ; adaptateur/synchro Yesim existants, configuration, provisioning et cron Cloudflare.
+- **Fait** :
+  - `app/src/integrations/supplier/echoroam.js` : client Bearer (clé jamais dans l'URL), catalogue paginé, commande `POST /esim/order/create` avec `transactionId` = référence de commande + `maxPrice` + `periodNum` journalier, `findOrderByReference` = `null` (reprise par ré-émission idempotente, faute de recherche documentée par `transactionId`), mapping livraison (ICCID, LPA `ac`, SM-DP+/activation, APN, QR/lien fournisseur chiffrés), erreurs `SUPPLIER_*` dont `INSUFFICIENT_BALANCE`, balance/query/top-up/cancel, vérification de signature webhook.
+  - `app/src/services/sync-echoroam.js` + `app/scripts/sync-echoroam.js` (`npm run sync:echoroam`) : mapping pays (réutilisation FR par ISO) et passes régionaux (`locationNetworkList`), volume octets→Mo, prix 1/10000 USD→EUR au taux configuré, forfaits journaliers tarif×durée, prix plancher + audit, désactivation des offres disparues, `fixture` **et autres fournisseurs**, `--dry-run`, refus sans clé avant tout appel.
+  - `app/src/config.js` : `SUPPLIER_PROVIDER=echoroam`, `ECHOROAM_API_KEY` (`wk_live_` exigée en production), `ECHOROAM_BASE_URL`, `ECHOROAM_WEBHOOK_SECRET` optionnel ; cron Worker `/__internal/cron/echoroam` ; webhook `POST /api/webhooks/echoroam` (inactif sans secret) qui retrouve la commande puis relance le provisioning idempotent.
+  - Yesim retiré du code : adaptateur, services de synchro, script, configuration, cron Worker et tests remplacés. L'historique (journal/décisions) est conservé ; D-014 remplace D-005 pour la cible.
+  - Tests : configuration/mapping/client/signature EchoRoam, mapping + synchronisation catalogue, intégration webhook (signature invalide → reprise après `provision_failed` → rejeu sans doublon).
+- **Commandes exécutées** : `npm test` ; vérification du refus sans clé via le script de synchronisation (aucun appel réseau).
+- **Tests** : `npm test` → **31 pass / 0 fail**.
+- **Décisions prises** : EchoRoam fournisseur eSIM cible (D-014) ; Yesim abandonné ; reprise par transactionId idempotente plutôt que par une recherche non documentée ; webhook en simple déclencheur de reprise, jamais en preuve de livraison.
+- **Problèmes / blocages** : aucun appel réel effectué et aucun achat tenté ; la clé visible sur la capture du propriétaire doit être considérée comme exposée (à révoquer/renouveler par le propriétaire, jamais recopiée) ; wallet affiché à 0 USD sur la capture → recharge USD requise avant toute commande ; catalogue réel non synchronisé ; forme exacte du payload webhook au-delà des champs documentés à confirmer au premier événement réel.
+- **Statut global** : codé et testé en local (fixtures) ; non configuré dans Vercel (démo toujours `fixture`), non déployé sur Cloudflare.
+- **Prochaine action** : propriétaire → révoquer/renouveler la clé exposée, fournir la nouvelle clé par canal sécurisé, fixer le plafond de recharge du wallet USD, autoriser la synchronisation du catalogue puis un test de commande réel à faible montant ; configurer l'URL webhook EchoRoam vers le domaine final une fois l'hébergement choisi.
+
+---
+
+## 2026-12-19 — Politique tarifaire dynamique EchoRoam
+
+- **Demande propriétaire** : grille de prix conseillée (marge forte sur les petits forfaits, plus douce en % sur les gros, arrondis en .90 €, garde-fou prix live avant commande) et idée d'un e-mail de recharge à 80 % de consommation.
+- **Fait** : `computeEchoRoamSalePriceCents` dans `app/src/services/sync-echoroam.js` — coefficient le plus favorable entre la taille (≤3 Go ×2,3 ; ≤10 Go ×1,6 ; >10 Go ×1,45) et le coût EUR (<3 € ×2,3 ; <8 € ×1,7 ; <15 € ×1,55 ; sinon ×1,4), marge minimale en euros (+3,00 € / +3,50 € / +4,00 € selon le coût), arrondi psychologique en ,90 €, jamais sous le plancher `max(coût, prix public éventuel)`. La synchro publie ce prix à l'insertion, remonte les prix passés dessous (avec audit), et ne baisse jamais un prix fixé manuellement au-dessus. Garde-fou commande inchangé : `maxPrice` transmis à EchoRoam à partir du prix fournisseur connu, échec `PRICE_EXCEEDED` plutôt qu'achat à perte si le tarif live a monté.
+- **Non fait** : les exemples chiffrés de la demande (coûts et prix concurrents) sont traités comme indicatifs et non vérifiés contre le catalogue réel ; l'e-mail automatique à 80 % de consommation n'est pas implémenté (aucun fournisseur d'e-mail configuré ; l'usage est disponible via `POST /esim/query` dans l'adaptateur, un job dédié + un parcours client de recharge restent à construire).
+- **Tests** : `npm test` → **31 pass / 0 fail** (mapping + synchronisation : prix conseillés, remontée sous le conseillé, prix manuel supérieur préservé).
+- **Prochaine action** : après la première synchro réelle, contrôler les marges par destination avant ouverture des ventes ; décider du fournisseur d'e-mail et du parcours de recharge si le top-up à 80 % est retenu.

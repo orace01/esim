@@ -2,7 +2,8 @@
   "version": 2,
   "functions": {
     "server.js": {
-      "includeFiles": "app/{src,scripts,legal,public}/**"
+      "includeFiles": "app/{src,scripts,legal,public}/**",
+      "maxDuration": 60
     }
   }
 }

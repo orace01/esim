@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import http from 'node:http';
-import { openDb } from '../src/db.js';
+import { openDb } from '../src/db-node.js';
 import { createApp } from '../src/app.js';
 import { seedDemo } from '../scripts/seed-demo.js';
 import { createFixtureSupplier } from '../src/integrations/supplier/fixture.js';
@@ -31,8 +31,9 @@ export function testConfig(overrides = {}) {
     airaloBaseUrl: 'https://partners-api.airalo.com',
     airaloBrandSettingsName: '',
     airaloLanguage: 'fr',
-    yesimApiToken: '',
-    yesimBaseUrl: 'https://partners-api.yesim.biz',
+    echoroamApiKey: '',
+    echoroamBaseUrl: 'https://echoroam.com/api/open/v1',
+    echoroamWebhookSecret: '',
     supportEmail: '',
     legalContactEmail: '',
     ...overrides,
