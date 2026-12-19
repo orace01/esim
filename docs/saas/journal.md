@@ -338,3 +338,5 @@ Tenir ce journal à jour pour permettre la reprise après interruption. Chaque e
 - **Limites** : le paiement multi-devises reste à prouver contre MePAYE réel (boutique documentée en EUR — la commande test réelle tranchera ; repli affichage-seul possible sans refonte) ; erreurs/back-office partiellement en français ; pages légales en français ; noms de destinations EN via `name_en` quand disponible.
 
 - **Confirmation propriétaire (19 déc. 2026)** : MePAYE gère bien les devises — le paiement dans la devise choisie par le client (8 devises du sélecteur) est donc conservé tel quel, sans repli EUR. La validation définitive reste la première commande test réelle (montant et devise affichés sur la page MePAYE, webhook `paid` vérifié serveur).
+
+- **Retrait des devises (19 déc. 2026, à la demande du propriétaire)** : le sélecteur de devises et la route `/devise` sont retirés des deux déploiements (Cloudflare + Vercel) ; prix et encaissement en EUR uniquement. Le sélecteur de langue FR/EN est conservé. Le module de conversion subsiste en interne (base EUR), sans interface publique.

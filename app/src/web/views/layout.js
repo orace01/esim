@@ -43,14 +43,6 @@ export function layout({ title, description = '', user = null, csrfToken = '', d
               <a href="/langue/fr?next=${next}" class="pref-link${effectiveLang === 'fr' ? ' is-active' : ''}" aria-current="${effectiveLang === 'fr' ? 'true' : 'false'}">FR</a>
               <a href="/langue/en?next=${next}" class="pref-link${effectiveLang === 'en' ? ' is-active' : ''}" aria-current="${effectiveLang === 'en' ? 'true' : 'false'}">EN</a>
             </span>
-            <form method="get" action="/devise" class="pref-currency-form">
-              <input type="hidden" name="next" value="${escapeHtml(currentPath || '/')}">
-              <label class="sr-only" for="currency-select">${escapeHtml(t('currency_label'))}</label>
-              <select id="currency-select" name="devise" class="pref-currency-select" onchange="this.form.submit()">
-                ${CURRENCY_CODES.map((code) => `<option value="${code}"${code === activeCurrency ? ' selected' : ''}>${code}</option>`).join('')}
-              </select>
-              <noscript><button type="submit" class="btn btn-ghost btn-sm">OK</button></noscript>
-            </form>
       </div>
       <div class="site-menu" id="site-menu" data-site-menu>
         <nav class="main-nav" aria-label="Navigation principale">

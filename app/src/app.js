@@ -4,9 +4,9 @@ import path from 'node:path';
 import QRCode from 'qrcode';
 import QRCodeCore from 'qrcode/lib/core/qrcode.js';
 import SvgTag from 'qrcode/lib/renderer/svg-tag.js';
-import { APP_ROOT, COOKIE_CSRF, COOKIE_CURRENCY, COOKIE_LANG, COOKIE_SESSION, TERMS_VERSION } from './config.js';
+import { APP_ROOT, COOKIE_CSRF, COOKIE_LANG, COOKIE_SESSION, TERMS_VERSION } from './config.js';
 import { fill, resolveLang, translate, translateTitle } from './lib/i18n.js';
-import { CURRENCIES, formatMoneyFromEur, getFxRates, resolveCurrency } from './lib/currencies.js';
+import { formatMoneyFromEur } from './lib/currencies.js';
 import { audit, getSetting, newId, nowIso, tx } from './db.js';
 import { randomToken, sha256Hex, timingSafeEqualStr } from './lib/crypto.js';
 import { logger } from './lib/logger.js';
@@ -433,8 +433,8 @@ export function createApp({ config, db, supplier, paymentProvider, logger: log =
 
     let csrfToken = cookies[COOKIE_CSRF] || '';
     const lang = resolveLang(cookies[COOKIE_LANG], req.headers['accept-language']);
-    const currency = resolveCurrency(cookies[COOKIE_CURRENCY]);
-    const fxRates = getFxRates(db);
+    const currency = 'EUR';
+    const fxRates = null;
     const ui = { lang, currency, fxRates, t: (key) => translate(lang, key) };
     const ctx = {
       user: getSessionUser(db, cookies[COOKIE_SESSION]),
@@ -467,19 +467,12 @@ export function createApp({ config, db, supplier, paymentProvider, logger: log =
       ctx.setCsrfCookie = true;
     };
 
-    // ---------- Préférences langue / devise ----------
-    if (method === 'GET' && (pathname.startsWith('/langue/') || pathname === '/devise' || pathname.startsWith('/devise/'))) {
+    // ---------- Préférence langue ----------
+    if (method === 'GET' && pathname.startsWith('/langue/')) {
       const securePref = config.production || config.appUrl.startsWith('https://');
-      if (pathname.startsWith('/langue/')) {
-        const value = pathname.slice('/langue/'.length);
-        if (value === 'fr' || value === 'en') {
-          ctx.cookies.push(cookieHeader(COOKIE_LANG, value, { secure: securePref, sameSite: 'Lax', maxAge: 31536000 }));
-        }
-      } else {
-        const value = resolveCurrency(pathname.split('/')[2] || query.get('devise'));
-        if (CURRENCIES[value]) {
-          ctx.cookies.push(cookieHeader(COOKIE_CURRENCY, value, { secure: securePref, sameSite: 'Lax', maxAge: 31536000 }));
-        }
+      const value = pathname.slice('/langue/'.length);
+      if (value === 'fr' || value === 'en') {
+        ctx.cookies.push(cookieHeader(COOKIE_LANG, value, { secure: securePref, sameSite: 'Lax', maxAge: 31536000 }));
       }
       h.redirect(sanitizeNext(query.get('next') || '/'));
       return;

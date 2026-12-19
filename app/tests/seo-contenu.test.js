@@ -170,13 +170,14 @@ test('B-09 : JSON-LD FR strictement égal aux données servies (Product/Offer EU
   );
 });
 
-test('B-09 : JSON-LD en session EN et devise USD reste en prix de base EUR', async () => {
+test('B-09 : JSON-LD en session EN reste en prix EUR (devises retirées)', async () => {
   const client = new Client(ctx.base);
   client.cookies.set('treksim_lang', 'en');
   client.cookies.set('treksim_currency', 'USD');
   const page = await client.get('/esim/japon');
   assert.equal(page.status, 200);
-  assert.match(page.text, /\$US|\$/);
+  assert.doesNotMatch(page.text, /\$US/);
+  assert.match(page.text, /€/);
 
   const [graph] = jsonLdBlocks(page.text);
   const [product, breadcrumb, faq] = graph['@graph'];

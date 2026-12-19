@@ -37,41 +37,34 @@ test('langue : cookie prioritaire, sinon Accept-Language, sinon FR', () => {
   assert.equal(resolveLang(undefined, ''), 'fr');
 });
 
-test('site : switch langue EN et devise USD, commande en USD livrée en anglais', async () => {
+test('site : langue EN conservée, devises retirées (EUR uniquement)', async () => {
   const ctx = await startTestApp();
   try {
     const client = new Client(ctx.base);
 
-    // Route de préférence devise : 303 + cookie posé.
-    const pref = await client.request('GET', '/devise/USD?next=/destinations');
-    assert.equal(pref.status, 303);
-    assert.equal(pref.location, '/destinations');
-    assert.equal(client.cookies.get('treksim_currency'), 'USD');
+    // L'ancienne route devise n'existe plus.
+    const devise = await client.request('GET', '/devise/USD?next=/destinations');
+    assert.equal(devise.status, 404);
 
-    // Page commande en USD : 4,90 EUR -> 5,29 $US (format fr-FR par défaut).
-    const checkout = await client.get('/commande?offre=demo-portugal-1go-7j');
-    assert.equal(checkout.status, 200);
-    assert.match(checkout.text, /5,29/);
-    assert.match(checkout.text, /\$US/);
-    assert.doesNotMatch(checkout.text, /4,90/);
-
-    // Bascule langue EN : accueil traduit, attribut lang suit.
+    // Bascule langue EN : accueil traduit, attribut lang suit, aucun sélecteur de devise.
     client.cookies.set('treksim_lang', 'en');
     const home = await client.get('/');
     assert.equal(home.status, 200);
     assert.match(home.text, /<html lang="en">/);
     assert.match(home.text, /ready before you leave/);
     assert.match(home.text, /Popular destinations/);
+    assert.doesNotMatch(home.text, /currency-select/);
+    assert.match(home.text, /pref-switcher/);
 
-    // Commande complète en USD, livraison affichée en anglais.
-    const placed = await placeDemoOrder(client, 'demo-portugal-1go-7j', 'usd-order@example.test');
+    // Commande en EUR (devise unique), livraison affichée en anglais.
+    const placed = await placeDemoOrder(client, 'demo-portugal-1go-7j', 'eur-order@example.test');
     const { page } = await confirmDemoOrder(client, placed);
-    const order = ctx.db.prepare("SELECT * FROM orders WHERE email = 'usd-order@example.test' ORDER BY created_at DESC LIMIT 1").get();
-    assert.equal(order.currency, 'USD');
-    assert.equal(order.total_cents, 529);
+    const order = ctx.db.prepare("SELECT * FROM orders WHERE email = 'eur-order@example.test' ORDER BY created_at DESC LIMIT 1").get();
+    assert.equal(order.currency, 'EUR');
+    assert.equal(order.total_cents, 490);
     assert.equal(order.status, 'provisioned');
     assert.match(page.text, /Your eSIM is ready/);
-    assert.match(page.text, /\$5\.29/);
+    assert.match(page.text, /4\.90/);
   } finally {
     await ctx.close();
   }
@@ -83,7 +76,7 @@ test('sélecteur toujours visible, admin forcé en français sur /admin', async 
   const publique = layout({ title: 'Test', user: admin, lang: 'en', currency: 'USD', currentPath: '/', content: '' });
   assert.match(publique, /pref-switcher/);
   assert.match(publique, /<html lang="en">/);
-  assert.match(publique, /currency-select/);
+  assert.doesNotMatch(publique, /currency-select/);
   const backoffice = layout({ title: 'Admin', user: admin, lang: 'en', currency: 'USD', currentPath: '/admin', content: '' });
   assert.match(backoffice, /pref-switcher/);
   assert.match(backoffice, /<html lang="fr">/);
