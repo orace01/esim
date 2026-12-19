@@ -16,6 +16,7 @@ Toutes les décisions ci-dessous sont datées du **2026-12-18**. Sauf mention co
 | D-009 | 2026-12-18 | Documents juridiques rédigés en brouillon avec placeholders `[[À CONFIRMER : …]]`, non publiés | Textes génériques sans emplacement à confirmer, ou absence de textes | Ne rien inventer sur l'identité légale, l'hébergeur, les sous-traitants ; faciliter la revue juridique | oui | proposée | aucun (défaut) |
 | D-010 | 2026-12-18 | SEO hors périmètre : routes publiques et `robots.txt` préparés, handoff vers `/seo` | Produire un audit/stratégie SEO dans `/saas` | Règle explicite du dépôt (`AGENTS.md`) | oui | proposée | aucun (défaut) |
 | D-011 | 2026-12-18 | Aucune action externe (compte, dépense, publication, paiement réel, déploiement) sans autorisation | — | Règle explicite du dépôt ; aucune autorisation reçue | — | adoptée | règle du dépôt |
+| D-012 | 2026-12-19 | MePAYE retenu comme agrégateur de paiement cible ; adaptateur et webhook production implémentés, refunds manuels | Stripe seul, nouveau prestataire, paiement réel immédiat | Demande explicite du propriétaire et documentation officielle `mepaye.com/developpeur/docs` consultée ; aucun compte/clé/transaction réelle | oui | proposée | propriétaire (choix MePAYE) |
 
 ## Détail des décisions structurantes
 
@@ -145,6 +146,18 @@ Toutes les décisions ci-dessous sont datées du **2026-12-18**. Sauf mention co
 - **Conséquences et risques** : le produit n'est pas en ligne ; les intégrations réelles restent non vérifiées.
 - **Réversibilité** : non applicable.
 - **Validation requise** : propriétaire, au cas par cas.
+
+### D-012 — MePAYE comme agrégateur de paiement cible
+
+- **Contexte** : le propriétaire demande de passer à l'agrégateur de paiement MePAYE ; l'adaptateur existant était bloqué faute de documentation API.
+- **Options comparées** : MePAYE (page hébergée, Mobile Money et carte) ; Stripe seul ; autre agrégateur.
+- **Décision** : intégrer MePAYE (`PAYMENT_PROVIDER=mepaye`) via son API REST officielle v1 : création de paiement idempotente, redirection vers `pay.mepaye.com`, webhook signé HMAC-SHA256, vérification serveur `GET /api/v1/payments/{id}` avant livraison, synchronisation au retour client et script de reprise `sync:mepaye`. Remboursement automatisé non disponible dans la documentation publique → action admin refusée proprement, remboursement manuel via le tableau de bord MePAYE.
+- **Justification** : documentation officielle accessible (`https://mepaye.com/developpeur/docs`) couvrant paiement, webhook, signature, vérification et statuts canoniques ; la vérification serveur évite de livrer sur un simple webhook ou un statut `pending`.
+- **Sources** : documentation officielle MePAYE consultée le 19 déc. 2026 ; `src/integrations/payment/mepaye.js`, `src/services/payments.js`, `src/app.js`, `scripts/sync-mepaye.js`, tests unitaires/intégration (19 déc. 2026).
+- **Conséquences et risques** : clé `mp_live_` avec KYC obligatoire, boutique en EUR, webhook configuré vers `/api/webhooks/mepaye`, `success_url` sur le domaine déclaré de la clé ; commission MePAYE de 5 % par vente ; intégration non testée contre le service réel.
+- **Conditions pour changer d'avis** : conditions commerciales/techniques réelles non conformes ou compte indisponible.
+- **Réversibilité** : oui (adaptateur isolé).
+- **Validation requise** : propriétaire (ouverture du compte, KYC, clés, test réel et autorisation d'encaissement).
 
 ## Hypothèses par défaut (champs omis)
 

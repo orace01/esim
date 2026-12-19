@@ -1,7 +1,7 @@
 # Architecture — TrekSIM (MVP)
 
-> Statut : **implémenté et testé en local** ; non déployé. Dernière mise à jour : 2026-12-18.
-> Les fournisseurs réels (paiement Stripe, eSIM Airalo) sont **codés mais non configurés ni vérifiés contre un compte réel**.
+> Statut : **implémenté et testé en local** ; non déployé. Dernière mise à jour : 2026-12-19.
+> Les fournisseurs réels (paiement MePAYE ou Stripe, eSIM Airalo) sont **codés et testés en fixtures, mais non configurés ni vérifiés contre un compte réel**.
 
 ## 1. Vue d'ensemble
 
@@ -18,7 +18,7 @@ Navigateur ──HTTP──> server.js ──> src/app.js (routeur + middlewares
                                       │
                                       ├──> src/web/views/*  (SSR HTML)
                                       ├──> src/services/*   (règles métier)
-                                      ├──> src/integrations/payment/*  (fixture | stripe | mepaye bloqué)
+                                      ├──> src/integrations/payment/*  (fixture | stripe | mepaye)
                                       ├──> src/integrations/supplier/* (fixture | airalo)
                                       └──> node:sqlite (data/treksim.sqlite)
 ```
@@ -29,7 +29,7 @@ Navigateur ──HTTP──> server.js ──> src/app.js (routeur + middlewares
 |---|---|---|---|---|
 | D-002 | Node 24 ESM sans build, HTTP natif, SSR | Next.js, framework SPA, TypeScript avec build | Zéro chaîne de build, faible surface de dépendances, adapté à un MVP transactionnel court | oui (coût moyen) |
 | D-003 | SQLite embarqué (`node:sqlite`) | PostgreSQL, service managé | Aucun serveur externe à provisionner, sauvegarde = fichier, testable en processus | oui (couche `src/db.js` isolée) |
-| D-004 | Paiement par adaptateurs : `fixture` (démo), `stripe` (production), `mepaye` (bloqué) | Paiement en dur chez un seul prestataire | Permet de développer sans compte ni dépense ; `fixture` interdit en production | oui |
+| D-004 | Paiement par adaptateurs : `fixture` (démo), `stripe` et `mepaye` (production) | Paiement en dur chez un seul prestataire | Permet de développer sans compte ni dépense ; `fixture` interdit en production ; MePAYE retenu par le propriétaire (D-012) | oui |
 | D-005 | Fournisseur eSIM par adaptateur : `fixture` (démo), `airalo` v2 | Intégration directe d'un seul fournisseur | Le fournisseur réel dépend d'un compte partenaire non ouvert | oui |
 | D-006 | Sessions opaques en cookie HttpOnly + hash SHA-256 en base | JWT | Révocation immédiate, pas de secret de signature à gérer | oui |
 
@@ -74,7 +74,17 @@ Navigateur ──HTTP──> server.js ──> src/app.js (routeur + middlewares
 - Idempotence via `payment_events (provider, event_id)` ; montant **et** devise comparés à la commande ; événements `checkout.session.completed` et `payment_intent.payment_failed` traités ; un événement déjà traité ou une commande déjà payée ne rejoue pas le provisioning.
 - **Non testé contre Stripe** : uniquement testé en fixtures (signature valide/invalide, rejeu, montant altéré, expiration, ordre asynchrone).
 
-### 4.3 Reprise des commandes payées
+### 4.3 Webhook MePAYE (`POST /api/webhooks/mepaye`)
+
+- Page de paiement hébergée `pay.mepaye.com` ; création `POST /api/v1/payments` avec `Idempotency-Key` = identifiant de commande, montant en unités mineures (`order.total_cents`), devise de la commande (`EUR`), référence externe = référence de commande et `success_url` vers `/order/:token?paiement=retour`.
+- Webhook brut sans CSRF, signature `X-Mepaye-Signature: sha256=<HMAC-SHA256>` vérifiée en temps constant sur le corps brut avant tout traitement.
+- Le webhook n'est qu'un déclencheur : chaque notification ou retour client déclenche `GET /api/v1/payments/{id}`. Seul `payment_status = "paid"` livre, après contrôle de l'identifiant, de la référence, du montant et de la devise ; `pending` et les statuts inconnus restent en attente, un échec confirmé (`failed`, `cancelled`, `expired`) annule la commande. Un paiement `test` est refusé en production.
+- Retour acheteur : `GET /order/:token` et `/compte/commandes/:id` interrogent MePAYE (au plus une fois toutes les 3 s par paiement) si la commande est encore en attente.
+- Reprise : `npm run sync:mepaye` (`scripts/sync-mepaye.js`) interroge les paiements en attente ; `npm run process-jobs` reste nécessaire pour la préparation des eSIM. Les deux sont prévus pour une planification périodique.
+- Remboursement : l'API publique MePAYE documentée n'expose pas d'endpoint de remboursement ; l'action admin est refusée explicitement (aucun changement d'état) et le remboursement se fait depuis le tableau de bord MePAYE.
+- **Non testé contre MePAYE réel** : uniquement testé avec des fixtures et un faux fournisseur (signature, webhook pending/paid/failed, retour, reprise, montant altéré, mode test en production, remboursement bloqué).
+
+### 4.4 Reprise des commandes payées
 
 - `scripts/process-jobs.js` : traite les jobs `queued`/`failed` et les commandes `paid`/`provision_failed` ; prévu pour cron/superviseur (non déployé).
 - `GET /api/orders/:id/status` : statut public minimal d'une commande (sans données personnelles ni livraison).
@@ -93,13 +103,13 @@ Navigateur ──HTTP──> server.js ──> src/app.js (routeur + middlewares
 | Rate limiting | fenêtre fixe en mémoire : connexion/inscription, contact, checkout, admin | test rate limiting |
 | Journalisation | logs JSON, sans payload eSIM ni mot de passe ; audit en base | `src/lib/logger.js` |
 | Secrets | lus depuis l'environnement / `.env.local` ignoré par `.gitignore` ; `.env.example` sans valeur | `.gitignore` |
-| Production | `validateRuntimeConfig` refuse `fixture` en prod, impose HTTPS, clés 32 octets, clés Stripe/Airalo présentes, Mepaye explicite bloqué | test garde-fous |
+| Production | `validateRuntimeConfig` refuse `fixture` en prod, impose HTTPS, clés 32 octets, clés Stripe/Airalo ou clés MePAYE (`mp_live_` et webhook) présentes | test garde-fous |
 
 **Non fait** : audit OWASP ASVS formel, test d'intrusion, protection CSRF basée sur l'origine (`Origin`/`Referer` non vérifiés), en-têtes HSTS (à poser sur le terminateur TLS), rotation de session à l'élévation de privilèges (gérée à la connexion/déconnexion), limitation de débit distribuée, purge planifiée des sessions expirées (fonction `purgeExpiredSessions` présente, pas de cron).
 
 ## 6. Configuration et exploitation
 
-Variables (voir `.env.example`) : `APP_ENV`, `PORT`, `APP_URL`, `DATABASE_PATH`, `APP_ENCRYPTION_KEY`, `PAYMENT_PROVIDER`, `ALLOW_FIXTURE_PAYMENTS`, `SUPPLIER_PROVIDER`, `TRUST_PROXY`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `AIRALO_CLIENT_ID`, `AIRALO_CLIENT_SECRET`, `AIRALO_BASE_URL`, `AIRALO_BRAND_SETTINGS_NAME`, `AIRALO_LANGUAGE`, `SUPPORT_EMAIL`, `LEGAL_CONTACT_EMAIL`.
+Variables (voir `.env.example`) : `APP_ENV`, `PORT`, `APP_URL`, `DATABASE_PATH`, `APP_ENCRYPTION_KEY`, `PAYMENT_PROVIDER`, `ALLOW_FIXTURE_PAYMENTS`, `SUPPLIER_PROVIDER`, `TRUST_PROXY`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `MEPAYE_API_KEY`, `MEPAYE_WEBHOOK_SECRET`, `MEPAYE_BASE_URL`, `AIRALO_CLIENT_ID`, `AIRALO_CLIENT_SECRET`, `AIRALO_BASE_URL`, `AIRALO_BRAND_SETTINGS_NAME`, `AIRALO_LANGUAGE`, `SUPPORT_EMAIL`, `LEGAL_CONTACT_EMAIL`.
 
 - **Dev local** : `npm run seed:demo`, `npm run create-admin`, `npm start`.
 - **Catalogue fournisseur** : `npm run sync:airalo` — exige les identifiants partenaires ; filtre data-only, conversion USD→EUR, respect du prix plancher ; testé en fixtures uniquement (`tests/sync.test.js`).
@@ -116,7 +126,9 @@ Internet ─TLS──> Reverse proxy / hébergeur (HSTS, redirection 443)
                      └──> node server.js (APP_ENV=production, process unique)
                               ├── SQLite sur volume persistant sauvegardé
                               ├── cron process-jobs
-                              ├── webhook Stripe ──> /api/webhooks/stripe
+                              ├── webhooks Stripe ──> /api/webhooks/stripe
+                              ├── webhook MePAYE ───> /api/webhooks/mepaye
+                              ├── cron sync:mepaye + process-jobs
                               └── (option) e-mail transactionnel non implémenté
 ```
 
@@ -125,7 +137,8 @@ Points à trancher avant lancement : hébergement, domaine, TLS, sauvegardes tes
 ## 8. Écarts connus et limites
 
 - Aucun e-mail réel n'est envoyé (pas de réinitialisation de mot de passe, pas de confirmation de commande par e-mail) : le lien de suivi est affiché à l'écran après paiement.
-- Mepaye : adaptateur présent mais non fonctionnel, faute de documentation API de production et de compte marchand.
+- MePAYE : adaptateur, webhook signé, vérification serveur, retour client et reprise codés et testés en fixtures ; aucun appel réel, aucune clé ni compte marchand fournis. La boutique MePAYE doit être en EUR et le webhook pointer vers `/api/webhooks/mepaye`.
+- Stripe : adaptateur conservé ; aucun appel réel effectué.
 - Airalo : adaptateur et mapping codés et testés en fixtures (endpoints v2 : token, commande, recherche de commande, catalogue paginé) ; **aucun appel réel effectué**.
 - Pas de multi-tenant : application mono-organisation ; l'« isolation » testée est le contrôle d'accès objet client/staff.
 - Pas de facturation PDF, pas d'export comptable, pas de gestion de litiges.

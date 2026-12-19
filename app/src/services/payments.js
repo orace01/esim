@@ -1,4 +1,6 @@
 import { newId, nowIso, tx } from '../db.js';
+import { sha256Hex } from '../lib/crypto.js';
+import { normalizeMepayePaymentStatus } from '../integrations/payment/mepaye.js';
 import { getOrderById, getOrderPayments } from './orders.js';
 import { isAdmin } from './auth.js';
 
@@ -127,6 +129,86 @@ export async function confirmFixturePayment(db, config, providerRef) {
     payloadHash: 'fixture',
     signatureValid: true,
   });
+}
+
+export async function syncMepayePayment(db, config, provider, { paymentId = null, orderId = null } = {}) {
+  const payment = paymentId
+    ? db.prepare("SELECT * FROM payments WHERE provider = 'mepaye' AND provider_ref = ?").get(String(paymentId))
+    : db.prepare("SELECT * FROM payments WHERE provider = 'mepaye' AND order_id = ? ORDER BY created_at DESC LIMIT 1").get(String(orderId || ''));
+  if (!payment) {
+    throw Object.assign(new Error('Paiement MePAYE introuvable.'), { code: 'PAYMENT_NOT_FOUND' });
+  }
+  const order = getOrderById(db, payment.order_id);
+  if (!order || order.payment_provider !== 'mepaye') {
+    throw Object.assign(new Error('Commande ou fournisseur incohérent.'), { code: 'ORDER_PROVIDER_MISMATCH' });
+  }
+  if (order.status !== 'pending_payment') {
+    return { status: order.status, alreadyProcessed: true, order };
+  }
+  if (!payment.provider_ref) {
+    return { status: 'pending', order };
+  }
+  const remote = await provider.getPayment(payment.provider_ref);
+  if (!remote || String(remote.id || '') !== String(payment.provider_ref)) {
+    throw Object.assign(new Error('Identifiant de paiement MePAYE incohérent.'), { code: 'PAYMENT_ID_MISMATCH' });
+  }
+  if (String(remote.externalReference || '') !== String(order.reference)) {
+    throw Object.assign(new Error('Référence de commande incohérente avec MePAYE.'), { code: 'REFERENCE_MISMATCH' });
+  }
+  if (config.production && remote.test === true) {
+    throw Object.assign(new Error('Paiement MePAYE de test refusé en production.'), { code: 'TEST_PAYMENT_IN_PRODUCTION' });
+  }
+  const status = normalizeMepayePaymentStatus(remote);
+  const payloadHash = sha256Hex(JSON.stringify(remote));
+  if (status === 'paid') {
+    const result = await settlePayment(db, {
+      provider: 'mepaye',
+      providerRef: payment.provider_ref,
+      orderId: order.id,
+      eventId: `mepaye-${payment.provider_ref}-paid`,
+      eventType: 'mepaye.payment_succeeded',
+      amountCents: remote.amount,
+      currency: remote.currency,
+      payloadHash,
+      signatureValid: true,
+    });
+    return { ...result, status: getOrderById(db, order.id).status };
+  }
+  if (status === 'failed' || status === 'cancelled' || status === 'expired') {
+    const result = markPaymentFailed(db, {
+      provider: 'mepaye',
+      providerRef: payment.provider_ref,
+      eventId: `mepaye-${payment.provider_ref}-${status}`,
+      eventType: `mepaye.payment_${status}`,
+      payloadHash,
+    });
+    return { ...result, status: getOrderById(db, order.id).status };
+  }
+  return { status: 'pending', paymentStatus: status, order };
+}
+
+export async function reconcilePendingMepayePayments(db, config, provider, { limit = 25 } = {}) {
+  const summary = { examined: 0, paid: 0, failed: 0, pending: 0, errors: 0 };
+  if (config.paymentProvider !== 'mepaye') return summary;
+  const rows = db.prepare(`
+    SELECT p.provider_ref, p.order_id
+    FROM payments p JOIN orders o ON o.id = p.order_id
+    WHERE p.provider = 'mepaye' AND p.status IN ('created', 'pending')
+      AND p.provider_ref IS NOT NULL AND o.status = 'pending_payment'
+    ORDER BY o.created_at ASC LIMIT ?
+  `).all(Math.min(Math.max(Number(limit) || 25, 1), 100));
+  summary.examined = rows.length;
+  for (const row of rows) {
+    try {
+      const result = await syncMepayePayment(db, config, provider, { paymentId: row.provider_ref });
+      if (result.newlyPaid) summary.paid += 1;
+      else if (result.failed) summary.failed += 1;
+      else summary.pending += 1;
+    } catch {
+      summary.errors += 1;
+    }
+  }
+  return summary;
 }
 
 export async function refundOrder(db, config, provider, actor, orderId, confirmation) {

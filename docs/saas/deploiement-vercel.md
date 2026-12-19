@@ -36,6 +36,8 @@ Valeurs stockées comme secrets Vercel, jamais dans le dépôt :
 | `SUPPLIER_PROVIDER` | `fixture` |
 | `TRUST_PROXY` | `1` (nécessaire derrière le proxy Vercel pour IP/client et CSRF) |
 
+**MePAYE (préparé, non actif sur la démo)** : le dépôt contient l'adaptateur et le webhook `POST /api/webhooks/mepaye`, et un webhook MePAYE a été créé vers l'URL actuelle de la démo (`https://esim-gamma-drab.vercel.app/api/webhooks/mepaye`) avec `payment.succeeded` et `payment.failed`, **à remplacer par l'URL du domaine de production définitif**. Sur la démo, `PAYMENT_PROVIDER` reste `fixture`, `MEPAYE_API_KEY` et `MEPAYE_WEBHOOK_SECRET` ne sont pas configurés : `/api/webhooks/mepaye` répond donc `404` et aucun paiement réel n'est traité. Pour activer MePAYE en production, il faudra le domaine définitif (HTTPS), la boutique en EUR, le KYC, une clé `mp_live_`, le secret webhook, puis `PAYMENT_PROVIDER=mepaye` et `APP_ENV=production` avec un catalogue et un fournisseur eSIM réels et une base persistante.
+
 ## Vérifications effectuées sur l'URL publique
 
 - `GET /healthz` → `200` `{"ok":true,"service":"treksim"}`.

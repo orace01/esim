@@ -45,6 +45,9 @@ export function loadConfig(env = process.env) {
     sessionTtlDays: Number.parseInt(env.SESSION_TTL_DAYS || '30', 10),
     stripeSecretKey: env.STRIPE_SECRET_KEY || '',
     stripeWebhookSecret: env.STRIPE_WEBHOOK_SECRET || '',
+    mepayeApiKey: env.MEPAYE_API_KEY || '',
+    mepayeWebhookSecret: env.MEPAYE_WEBHOOK_SECRET || '',
+    mepayeBaseUrl: (env.MEPAYE_BASE_URL || 'https://mepaye.com').replace(/\/$/, ''),
     airaloClientId: env.AIRALO_CLIENT_ID || '',
     airaloClientSecret: env.AIRALO_CLIENT_SECRET || '',
     airaloBaseUrl: (env.AIRALO_BASE_URL || 'https://partners-api.airalo.com').replace(/\/$/, ''),
@@ -74,7 +77,28 @@ export function validateRuntimeConfig(config) {
       errors.push('Stripe sélectionné mais STRIPE_SECRET_KEY ou STRIPE_WEBHOOK_SECRET manquant.');
     }
   } else if (config.paymentProvider === 'mepaye') {
-    errors.push('Mepaye production non configuré : documentation officielle développeur et compte marchand requis.');
+    if (!config.mepayeApiKey || !config.mepayeWebhookSecret) {
+      errors.push('MePAYE sélectionné mais MEPAYE_API_KEY ou MEPAYE_WEBHOOK_SECRET manquant.');
+    } else {
+      if (!/^mp_(live|test)_[A-Za-z0-9_-]+$/.test(config.mepayeApiKey)) {
+        errors.push('MEPAYE_API_KEY doit être une clé mp_live_ ou mp_test_ fournie par MePAYE.');
+      }
+      if (config.production && !config.mepayeApiKey.startsWith('mp_live_')) {
+        errors.push('MEPAYE_API_KEY doit être une clé live (mp_live_) en production.');
+      }
+    }
+    let baseValid = false;
+    try {
+      const parsed = new URL(config.mepayeBaseUrl || '');
+      baseValid = parsed.protocol === 'http:' || parsed.protocol === 'https:';
+    } catch {
+      baseValid = false;
+    }
+    if (!baseValid) {
+      errors.push('MEPAYE_BASE_URL doit être une URL http(s) valide.');
+    } else if (config.production && !String(config.mepayeBaseUrl).startsWith('https://')) {
+      errors.push('MEPAYE_BASE_URL doit être en HTTPS en production.');
+    }
   } else {
     errors.push(`Fournisseur de paiement inconnu : ${config.paymentProvider}`);
   }

@@ -6,6 +6,7 @@ import { createUser } from '../src/services/auth.js';
 import { decryptJson, hmacSha256Hex } from '../src/lib/crypto.js';
 import { setPackageActive } from '../src/services/catalog.js';
 import { assertCatalogAllowedInProduction } from '../src/services/catalog.js';
+import { reconcilePendingMepayePayments } from '../src/services/payments.js';
 import { loadConfig, validateRuntimeConfig } from '../src/config.js';
 
 let ctx;
@@ -138,6 +139,8 @@ test('pages publiques, en-têtes de sécurité et documents juridiques', async (
 
   const webhookOnFixture = await client.request('POST', '/api/webhooks/stripe', { body: '{}', headers: { 'content-type': 'application/json' } });
   assert.equal(webhookOnFixture.status, 404);
+  const mepayeWebhookOnFixture = await client.request('POST', '/api/webhooks/mepaye', { body: '{}', headers: { 'content-type': 'application/json' } });
+  assert.equal(mepayeWebhookOnFixture.status, 404);
 });
 
 test('commande de démonstration : CSRF, prix serveur, paiement, livraison chiffrée et idempotence', async () => {
@@ -660,6 +663,284 @@ test('webhooks Stripe : signature, idempotence, montant, expiration et traitemen
     assert.equal((await sendWebhook({ id: 'evt_test_other', type: 'customer.created', data: { object: {} } })).status, 200);
   } finally {
     await stripeCtx.close();
+  }
+});
+
+test('paiements MePAYE : webhook signé, vérification serveur, retour client et reprise', async () => {
+  const webhookSecret = 'whsec_mepaye_factice';
+  const remotePayments = new Map();
+  const createdCheckouts = [];
+  let counter = 0;
+  let deliveryCounter = 0;
+  const fakeMepaye = {
+    name: 'mepaye',
+    demo: false,
+    async createCheckout({ order }) {
+      const providerRef = `pay_mep_${++counter}`;
+      remotePayments.set(providerRef, {
+        id: providerRef,
+        externalReference: order.reference,
+        amount: order.total_cents,
+        currency: order.currency,
+        payment_status: 'pending',
+        status: 'PENDING',
+        test: false,
+      });
+      createdCheckouts.push({ providerRef, orderId: order.id, rawToken: order.rawToken, reference: order.reference });
+      return { providerRef, redirectUrl: `https://pay.mepaye.test/checkout/${providerRef}` };
+    },
+    async getPayment(paymentId) {
+      const remote = remotePayments.get(String(paymentId));
+      if (!remote) {
+        const error = new Error('Paiement MePAYE introuvable.');
+        error.code = 'payment_not_found';
+        throw error;
+      }
+      return { ...remote };
+    },
+    async refund() {
+      const error = new Error('Remboursement non automatisé.');
+      error.code = 'MEPAYE_REFUND_UNSUPPORTED';
+      throw error;
+    },
+  };
+  const mepayeCtx = await startTestApp({
+    configOverrides: {
+      paymentProvider: 'mepaye',
+      mepayeApiKey: 'mp_live_factice',
+      mepayeWebhookSecret: webhookSecret,
+      mepayeBaseUrl: 'https://mepaye.test',
+    },
+    paymentProvider: fakeMepaye,
+  });
+  try {
+    const client = new Client(mepayeCtx.base);
+    const sendWebhook = async (payload, { secret = webhookSecret, signature = null } = {}) => {
+      const body = JSON.stringify(payload);
+      const header = signature ?? `sha256=${hmacSha256Hex(secret, body)}`;
+      return client.request('POST', '/api/webhooks/mepaye', {
+        body,
+        headers: {
+          'content-type': 'application/json',
+          'x-mepaye-signature': header,
+          'x-mepaye-event': payload.event || 'unknown',
+          'x-mepaye-delivery': `dlv_${++deliveryCounter}`,
+        },
+      });
+    };
+    const placeMepayeOrder = async (email) => {
+      const checkoutPage = await client.get('/commande?offre=demo-portugal-1go-7j');
+      assert.equal(checkoutPage.status, 200);
+      const created = await client.post('/commande', { offre: 'demo-portugal-1go-7j', email, terms: '1' });
+      assert.equal(created.status, 303, email);
+      assert.match(created.location, /^https:\/\/pay\.mepaye\.test\/checkout\/pay_mep_/);
+      const order = mepayeCtx.db.prepare('SELECT * FROM orders WHERE email = ? ORDER BY created_at DESC LIMIT 1').get(email);
+      const checkout = createdCheckouts.find((item) => item.orderId === order.id);
+      assert.ok(checkout);
+      assert.equal(order.status, 'pending_payment');
+      assert.equal(order.payment_provider, 'mepaye');
+      const payment = mepayeCtx.db.prepare('SELECT * FROM payments WHERE order_id = ?').get(order.id);
+      assert.equal(payment.provider, 'mepaye');
+      assert.equal(payment.provider_ref, checkout.providerRef);
+      assert.equal(payment.status, 'pending');
+      return { order, checkout, returnPath: `/order/${encodeURIComponent(checkout.rawToken)}?paiement=retour` };
+    };
+    const orderStatus = (id) => mepayeCtx.db.prepare('SELECT status FROM orders WHERE id = ?').get(id).status;
+    const waitForOrderStatus = async (orderId, expected, timeoutMs = 2000) => {
+      const start = Date.now();
+      while (Date.now() - start < timeoutMs) {
+        const row = mepayeCtx.db.prepare('SELECT status FROM orders WHERE id = ?').get(orderId);
+        if (row.status === expected) return row;
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      }
+      return mepayeCtx.db.prepare('SELECT status FROM orders WHERE id = ?').get(orderId);
+    };
+    const webhookData = (checkout, reference, extra = {}) => ({
+      id: checkout.providerRef,
+      externalReference: reference,
+      status: 'PAID',
+      amount: 490,
+      currency: 'EUR',
+      test: false,
+      ...extra,
+    });
+
+    // 1. Commande payée via webhook signé ; un webhook sur paiement encore pending ne livre rien.
+    const first = await placeMepayeOrder('mepaye1@example.test');
+    const ref1 = first.checkout.providerRef;
+    const invalidSignature = await sendWebhook(
+      { event: 'payment.succeeded', data: webhookData(first.checkout, first.order.reference) },
+      { signature: `sha256=${hmacSha256Hex('mauvais-secret', '{}')}` },
+    );
+    assert.equal(invalidSignature.status, 401);
+    assert.equal(orderStatus(first.order.id), 'pending_payment');
+
+    const stillPending = await sendWebhook({ event: 'payment.succeeded', data: webhookData(first.checkout, first.order.reference) });
+    assert.equal(stillPending.status, 200);
+    assert.equal(stillPending.json().received, true);
+    assert.equal(orderStatus(first.order.id), 'pending_payment');
+    assert.equal(mepayeCtx.db.prepare('SELECT COUNT(*) AS n FROM esims WHERE order_id = ?').get(first.order.id).n, 0);
+
+    const pendingReturn = await client.get(first.returnPath);
+    assert.equal(pendingReturn.status, 200);
+    assert.match(pendingReturn.text, /Paiement en attente/);
+    assert.equal(orderStatus(first.order.id), 'pending_payment');
+
+    Object.assign(remotePayments.get(ref1), { payment_status: 'paid', status: 'PAID', paid_at: new Date().toISOString() });
+    const paidWebhook = { event: 'payment.succeeded', data: webhookData(first.checkout, first.order.reference) };
+    const paidAck = await sendWebhook(paidWebhook);
+    assert.equal(paidAck.status, 200);
+    assert.equal((await waitForOrderStatus(first.order.id, 'provisioned')).status, 'provisioned');
+    const paidPayment = mepayeCtx.db.prepare('SELECT * FROM payments WHERE order_id = ?').get(first.order.id);
+    assert.equal(paidPayment.status, 'paid');
+    assert.equal(mepayeCtx.db.prepare('SELECT COUNT(*) AS n FROM esims WHERE order_id = ?').get(first.order.id).n, 1);
+    const paidEvent = mepayeCtx.db.prepare("SELECT * FROM payment_events WHERE provider = 'mepaye' AND event_id = ?").get(`mepaye-${ref1}-paid`);
+    assert.ok(paidEvent);
+    assert.equal(paidEvent.processed, 1);
+    assert.equal(paidEvent.signature_valid, 1);
+
+    // Rejeu webhook et retour sur la page : aucun doublon.
+    assert.equal((await sendWebhook(paidWebhook)).status, 200);
+    const deliveredPage = await client.get(first.returnPath);
+    assert.equal(deliveredPage.status, 200);
+    assert.match(deliveredPage.text, /Votre eSIM est prête/);
+    assert.equal(mepayeCtx.db.prepare('SELECT COUNT(*) AS n FROM esims WHERE order_id = ?').get(first.order.id).n, 1);
+    assert.equal(mepayeCtx.db.prepare('SELECT COUNT(*) AS n FROM payment_events WHERE order_id = ?').get(first.order.id).n, 1);
+
+    // 2. Échec : un paiement pending ne doit jamais annuler ; l'échec confirmé par GET annule.
+    const second = await placeMepayeOrder('mepaye2@example.test');
+    const ref2 = second.checkout.providerRef;
+    const failedWhilePending = await sendWebhook({ event: 'payment.failed', data: webhookData(second.checkout, second.order.reference, { status: 'FAILED' }) });
+    assert.equal(failedWhilePending.status, 200);
+    assert.equal(orderStatus(second.order.id), 'pending_payment');
+    Object.assign(remotePayments.get(ref2), { payment_status: 'failed', status: 'FAILED' });
+    const failedEvent = { event: 'payment.failed', data: webhookData(second.checkout, second.order.reference, { status: 'FAILED' }) };
+    assert.equal((await sendWebhook(failedEvent)).status, 200);
+    assert.equal((await waitForOrderStatus(second.order.id, 'cancelled')).status, 'cancelled');
+    assert.equal(mepayeCtx.db.prepare('SELECT status FROM payments WHERE order_id = ?').get(second.order.id).status, 'failed');
+    assert.equal(mepayeCtx.db.prepare('SELECT COUNT(*) AS n FROM esims WHERE order_id = ?').get(second.order.id).n, 0);
+    assert.equal((await sendWebhook(failedEvent)).status, 200);
+    assert.equal(orderStatus(second.order.id), 'cancelled');
+
+    // 3. Retour acheteur sans webhook : le serveur interroge MePAYE et livre.
+    const third = await placeMepayeOrder('mepaye3@example.test');
+    Object.assign(remotePayments.get(third.checkout.providerRef), { payment_status: 'paid', status: 'PAID' });
+    const thirdReturn = await client.get(third.returnPath);
+    assert.equal(thirdReturn.status, 200);
+    assert.match(thirdReturn.text, /Paiement confirmé|Votre eSIM est prête/);
+    assert.equal((await waitForOrderStatus(third.order.id, 'provisioned')).status, 'provisioned');
+    assert.equal(mepayeCtx.db.prepare('SELECT status FROM payments WHERE order_id = ?').get(third.order.id).status, 'paid');
+    assert.equal(mepayeCtx.db.prepare('SELECT COUNT(*) AS n FROM esims WHERE order_id = ?').get(third.order.id).n, 1);
+
+    // 4. Seul payment_status fait foi (status hérité "PAID" avec payment_status pending).
+    const fourth = await placeMepayeOrder('mepaye4@example.test');
+    const ref4 = fourth.checkout.providerRef;
+    Object.assign(remotePayments.get(ref4), { status: 'PAID', payment_status: 'pending' });
+    const legacyAck = await sendWebhook({ event: 'payment.succeeded', data: webhookData(fourth.checkout, fourth.order.reference) });
+    assert.equal(legacyAck.status, 200);
+    assert.equal(orderStatus(fourth.order.id), 'pending_payment');
+    assert.match((await client.get(fourth.returnPath)).text, /Paiement en attente/);
+    assert.equal(mepayeCtx.db.prepare('SELECT COUNT(*) AS n FROM esims WHERE order_id = ?').get(fourth.order.id).n, 0);
+    Object.assign(remotePayments.get(ref4), { payment_status: 'paid' });
+    assert.equal((await sendWebhook({ event: 'payment.succeeded', data: webhookData(fourth.checkout, fourth.order.reference) })).status, 200);
+    assert.equal((await waitForOrderStatus(fourth.order.id, 'provisioned')).status, 'provisioned');
+
+    // 5. Montant incohérent : refusé, commande non payée.
+    const fifth = await placeMepayeOrder('mepaye5@example.test');
+    const ref5 = fifth.checkout.providerRef;
+    Object.assign(remotePayments.get(ref5), { payment_status: 'paid', amount: fifth.order.total_cents - 100 });
+    const mismatch = await sendWebhook({ event: 'payment.succeeded', data: webhookData(fifth.checkout, fifth.order.reference) });
+    assert.equal(mismatch.status, 400);
+    assert.equal(orderStatus(fifth.order.id), 'pending_payment');
+    assert.equal(mepayeCtx.db.prepare("SELECT error_code FROM payment_events WHERE provider = 'mepaye' AND event_id = ?").get(`mepaye-${ref5}-paid`).error_code, 'AMOUNT_MISMATCH');
+
+    // 6. Cron de rattrapage : un paiement payé sans webhook ni retour est régularisé.
+    const sixth = await placeMepayeOrder('mepaye6@example.test');
+    Object.assign(remotePayments.get(sixth.checkout.providerRef), { payment_status: 'paid', status: 'PAID' });
+    const summary = await reconcilePendingMepayePayments(mepayeCtx.db, mepayeCtx.config, fakeMepaye, { limit: 50 });
+    assert.ok(summary.examined >= 2);
+    assert.equal(summary.paid, 1);
+    await mepayeCtx.app.pumpJobs();
+    assert.equal((await waitForOrderStatus(sixth.order.id, 'provisioned')).status, 'provisioned');
+
+    // 7. Remboursement : l'API publique MePAYE documentée ne l'expose pas, l'admin reçoit une erreur sans changement d'état.
+    const adminPassword = uniquePassword();
+    const adminUser = await createUser(mepayeCtx.db, { email: 'admin-mepaye@example.test', password: adminPassword, role: 'admin' });
+    const adminClient = new Client(mepayeCtx.base);
+    assert.equal((await adminClient.login(adminUser.email, adminPassword)).status, 303);
+    const refundAttempt = await adminClient.post(`/admin/commandes/${encodeURIComponent(first.order.id)}/rembourser`, { confirmation: first.order.reference });
+    assert.equal(refundAttempt.status, 303);
+    assert.equal(refundAttempt.location, `/admin/commandes/${encodeURIComponent(first.order.id)}?erreur=payment_provider_error`);
+    assert.equal(orderStatus(first.order.id), 'provisioned');
+    assert.equal(mepayeCtx.db.prepare('SELECT status FROM payments WHERE order_id = ?').get(first.order.id).status, 'paid');
+  } finally {
+    await mepayeCtx.close();
+  }
+});
+
+test('MePAYE production : un paiement marqué test n’est jamais livré', async () => {
+  const webhookSecret = 'whsec_mepaye_prod_factice';
+  const remote = new Map();
+  const fakeMepaye = {
+    name: 'mepaye',
+    demo: false,
+    async createCheckout({ order }) {
+      const providerRef = 'pay_prod_test_1';
+      remote.set(providerRef, {
+        id: providerRef,
+        externalReference: order.reference,
+        amount: order.total_cents,
+        currency: order.currency,
+        payment_status: 'paid',
+        status: 'PAID',
+        test: true,
+      });
+      return { providerRef, redirectUrl: `https://pay.mepaye.test/checkout/${providerRef}` };
+    },
+    async getPayment(paymentId) {
+      return { ...remote.get(String(paymentId)) };
+    },
+    async refund() {
+      throw Object.assign(new Error('Non automatisé.'), { code: 'MEPAYE_REFUND_UNSUPPORTED' });
+    },
+  };
+  const prodCtx = await startTestApp({
+    configOverrides: {
+      appEnv: 'production',
+      production: true,
+      paymentProvider: 'mepaye',
+      mepayeApiKey: 'mp_live_factice',
+      mepayeWebhookSecret: webhookSecret,
+      mepayeBaseUrl: 'https://mepaye.test',
+    },
+    paymentProvider: fakeMepaye,
+    supplier: { name: 'stub', demo: false, async orderPackage() { throw new Error('Non attendu.'); } },
+  });
+  try {
+    const client = new Client(prodCtx.base);
+    const checkoutPage = await client.get('/commande?offre=demo-portugal-1go-7j');
+    assert.equal(checkoutPage.status, 200);
+    const created = await client.post('/commande', { offre: 'demo-portugal-1go-7j', email: 'prod-mepaye@example.test', terms: '1' });
+    assert.equal(created.status, 303);
+    const order = prodCtx.db.prepare("SELECT * FROM orders WHERE email = 'prod-mepaye@example.test' ORDER BY created_at DESC LIMIT 1").get();
+    assert.equal(order.status, 'pending_payment');
+    const body = JSON.stringify({
+      event: 'payment.succeeded',
+      data: { id: 'pay_prod_test_1', externalReference: order.reference, status: 'PAID', amount: order.total_cents, currency: 'EUR', test: true },
+    });
+    const webhook = await client.request('POST', '/api/webhooks/mepaye', {
+      body,
+      headers: {
+        'content-type': 'application/json',
+        'x-mepaye-signature': `sha256=${hmacSha256Hex(webhookSecret, body)}`,
+        'x-mepaye-event': 'payment.succeeded',
+      },
+    });
+    assert.equal(webhook.status, 400);
+    assert.equal(prodCtx.db.prepare('SELECT status FROM orders WHERE id = ?').get(order.id).status, 'pending_payment');
+    assert.equal(prodCtx.db.prepare('SELECT COUNT(*) AS n FROM esims WHERE order_id = ?').get(order.id).n, 0);
+  } finally {
+    await prodCtx.close();
   }
 });
 

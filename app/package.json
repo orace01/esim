@@ -12,6 +12,7 @@
     "create-admin": "node scripts/create-admin.js",
     "process-jobs": "node scripts/process-jobs.js",
     "sync:airalo": "node scripts/sync-catalog.js",
+    "sync:mepaye": "node scripts/sync-mepaye.js",
     "test": "node --test --test-concurrency=1 tests/*.test.js",
     "test:e2e": "python3 tests/e2e.py"
   },

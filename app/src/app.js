@@ -9,11 +9,12 @@ import { logger } from './lib/logger.js';
 import { renderMarkdown } from './lib/markdown.js';
 import { createUser, authenticate, createSession, destroySession, getSessionUser, isStaff, isAdmin, EMAIL_RE, normalizeEmail } from './services/auth.js';
 import { listDestinations, searchDestinations, listDestinationRegions, getDestinationBySlug, listPackagesForDestination, getPackageBySku, createOrder, getOrderById, findOrderByAccessToken, listUserOrders, listOrdersForAdmin, getOrderPayments, getOrderEsim, getOrderJob, getOrderAudit, listPaymentEventsForOrder } from './services/orders.js';
-import { initiatePayment, settlePayment, markPaymentFailed, confirmFixturePayment, refundOrder } from './services/payments.js';
+import { initiatePayment, settlePayment, markPaymentFailed, confirmFixturePayment, refundOrder, syncMepayePayment } from './services/payments.js';
 import { attemptProvisioning, readDelivery } from './services/provisioning.js';
 import { createSupportTicket, listTickets, updateTicket } from './services/support.js';
 import { getCatalogStats, listAdminDestinations, listAdminPackages, updatePackageSalePrice, setPackageActive, setDestinationActive, listUsersForAdmin, updateUserRole } from './services/catalog.js';
 import { verifyStripeSignature } from './integrations/payment/stripe.js';
+import { verifyMepayeSignature } from './integrations/payment/mepaye.js';
 import { escapeHtml } from './web/html.js';
 import { layout } from './web/views/layout.js';
 import { errorPage } from './web/views/error.js';
@@ -163,6 +164,7 @@ function legalFilePath(slug) {
 export function createApp({ config, db, supplier, paymentProvider, logger: log = logger }) {
   const limiter = createRateLimiter();
   const publicDir = path.join(APP_ROOT, 'public');
+  const mepayeReturnSync = new Map();
   let pumping = null;
 
   async function pumpJobs() {
@@ -188,6 +190,25 @@ export function createApp({ config, db, supplier, paymentProvider, logger: log =
 
   function schedulePump() {
     setImmediate(() => { pumpJobs(); });
+  }
+
+  async function syncPendingMepayeOnVisit(order) {
+    if (config.paymentProvider !== 'mepaye' || order.payment_provider !== 'mepaye' || order.status !== 'pending_payment') return;
+    const payment = db.prepare("SELECT * FROM payments WHERE order_id = ? AND provider = 'mepaye' ORDER BY created_at DESC LIMIT 1").get(order.id);
+    if (!payment?.provider_ref) return;
+    const now = Date.now();
+    const last = mepayeReturnSync.get(payment.provider_ref) || 0;
+    if (now - last < 3000) return;
+    mepayeReturnSync.set(payment.provider_ref, now);
+    if (mepayeReturnSync.size > 2000) {
+      for (const [ref, at] of mepayeReturnSync) if (now - at > 60000) mepayeReturnSync.delete(ref);
+    }
+    try {
+      const result = await syncMepayePayment(db, config, paymentProvider, { paymentId: payment.provider_ref });
+      if (result.newlyPaid) schedulePump();
+    } catch (error) {
+      log.warn('payment.mepaye_return_sync_failed', { orderId: order.id, code: publicErrorCode(error) });
+    }
   }
 
   function baseResponseHelpers(res, ctx) {
@@ -384,6 +405,43 @@ export function createApp({ config, db, supplier, paymentProvider, logger: log =
       } catch (error) {
         log.error('webhook.stripe.processing_failed', { eventId: event.id, type: event.type, code: error.code || 'WEBHOOK_ERROR' });
         h.json(error.code === 'AMOUNT_MISMATCH' || error.code === 'INVALID_SIGNATURE' ? 400 : 500, { error: 'processing_failed' });
+      }
+      return;
+    }
+
+    // ---------- MePAYE webhook (raw body, no CSRF, signature verified) ----------
+    if (pathname === '/api/webhooks/mepaye' && method === 'POST') {
+      if (config.paymentProvider !== 'mepaye' || !config.mepayeWebhookSecret) {
+        h.json(404, { error: 'not_found' });
+        return;
+      }
+      const raw = await readRawBody(req, 1024 * 1024);
+      const verified = verifyMepayeSignature(raw, req.headers['x-mepaye-signature'], config.mepayeWebhookSecret);
+      if (!verified.valid) {
+        log.warn('webhook.mepaye.invalid_signature', { reason: verified.reason });
+        h.json(401, { error: 'invalid_signature' });
+        return;
+      }
+      const event = verified.event;
+      const eventName = String(event?.event || '');
+      const providerPaymentId = String(event?.data?.id || '');
+      const headerEvent = req.headers['x-mepaye-event'];
+      if (!eventName || !providerPaymentId || (headerEvent && String(headerEvent) !== eventName)) {
+        h.json(400, { error: 'invalid_event' });
+        return;
+      }
+      if (eventName !== 'payment.succeeded' && eventName !== 'payment.failed') {
+        h.json(200, { received: true, ignored: true });
+        return;
+      }
+      try {
+        const result = await syncMepayePayment(db, config, paymentProvider, { paymentId: providerPaymentId });
+        if (result.newlyPaid) schedulePump();
+        h.json(200, { received: true });
+      } catch (error) {
+        log.error('webhook.mepaye.processing_failed', { paymentId: providerPaymentId, event: eventName, code: publicErrorCode(error) });
+        const clientError = ['AMOUNT_MISMATCH', 'ORDER_PROVIDER_MISMATCH', 'PAYMENT_ID_MISMATCH', 'REFERENCE_MISMATCH', 'TEST_PAYMENT_IN_PRODUCTION'].includes(error.code);
+        h.json(clientError ? 400 : error.code === 'PAYMENT_NOT_FOUND' ? 404 : 500, { error: error.code === 'PAYMENT_NOT_FOUND' ? 'payment_not_found' : 'processing_failed' });
       }
       return;
     }
@@ -602,10 +660,14 @@ export function createApp({ config, db, supplier, paymentProvider, logger: log =
     if (orderMatch) {
       let token;
       try { token = decodeURIComponent(orderMatch[1]); } catch { throw new HttpError(400, 'Lien invalide.'); }
-      const order = findOrderByAccessToken(db, token);
+      let order = findOrderByAccessToken(db, token);
       if (!order) {
         h.renderError(404, 'Commande introuvable', 'Ce lien de commande est invalide ou a expiré. Vérifiez l’adresse reçue après le paiement.');
         return;
+      }
+      if (order.status === 'pending_payment') {
+        await syncPendingMepayeOnVisit(order);
+        order = getOrderById(db, order.id);
       }
       const payments = getOrderPayments(db, order.id);
       const latestPayment = payments[0] || null;
@@ -780,10 +842,14 @@ export function createApp({ config, db, supplier, paymentProvider, logger: log =
     if (accountOrderMatch) {
       const user = requireUser(res, ctx, h, pathname);
       if (!user) return;
-      const order = getOrderById(db, decodeURIComponent(accountOrderMatch[1]));
+      let order = getOrderById(db, decodeURIComponent(accountOrderMatch[1]));
       if (!order || order.user_id !== user.id) {
         h.renderError(404, 'Commande introuvable', 'Cette commande n’existe pas ou n’est pas rattachée à votre compte.');
         return;
+      }
+      if (order.status === 'pending_payment') {
+        await syncPendingMepayeOnVisit(order);
+        order = getOrderById(db, order.id);
       }
       let delivery = null;
       let qrDataUrl = null;

@@ -28,9 +28,15 @@ Le mode local utilise uniquement des fixtures (paiement simulé, eSIM de démons
 
 ```bash
 cd app
-npm test                     # tests unitaires, intégration, synchronisation (18 tests)
+npm test                     # tests unitaires, intégration, synchronisation (22 tests)
 npm run test:e2e             # parcours Chromium Playwright (serveur temporaire, fixtures)
 ```
+
+## Paiement MePAYE
+
+`PAYMENT_PROVIDER=mepaye` active l'adaptateur production : création de paiement hébergé, webhook signé `/api/webhooks/mepaye`, vérification serveur avant livraison, synchronisation au retour client et reprise via `npm run sync:mepaye` (à planifier avec `npm run process-jobs`). Le remboursement automatique n'est pas proposé par l'API publique MePAYE : il s'effectue depuis le tableau de bord MePAYE.
+
+Variables : `MEPAYE_API_KEY` (clé `mp_live_`, KYC requis, boutique en EUR), `MEPAYE_WEBHOOK_SECRET`, `MEPAYE_BASE_URL` (défaut `https://mepaye.com`). Aucun compte ni paiement réel n'est configuré dans ce dépôt.
 
 ## Git
 
@@ -47,7 +53,7 @@ Détails, variables configurées, vérifications et options de migration : [`doc
 ## Documents utiles
 
 - `docs/saas/project-brief.md` — périmètre et critères d'acceptation
-- `docs/saas/decisions.md` — décisions D-001 à D-011 et hypothèses H-001 à H-010
+- `docs/saas/decisions.md` — décisions D-001 à D-012 et hypothèses H-001 à H-010
 - `docs/saas/architecture.md` — stack, modèle de données, sécurité
 - `docs/saas/checklist-readiness.md` — état de préparation au lancement (non prêt)
 - `docs/seo/handoff-produit.md` — transmission au volet SEO

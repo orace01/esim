@@ -8,7 +8,7 @@ export function createPaymentProvider(config) {
   switch (config.paymentProvider) {
     case 'fixture': return createFixturePaymentProvider(config);
     case 'stripe': return createStripePaymentProvider(config);
-    case 'mepaye': return createMepayePaymentProvider();
+    case 'mepaye': return createMepayePaymentProvider(config);
     default: throw new Error(`Fournisseur de paiement inconnu : ${config.paymentProvider}`);
   }
 }

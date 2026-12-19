@@ -225,3 +225,21 @@ Tenir ce journal à jour pour permettre la reprise après interruption. Chaque e
 - **Vérifié** : `npm test` 18 pass / 0 fail ; `E2E_SCREENSHOTS=1 python3 tests/e2e.py` → **E2E OK** ; contrôle local Playwright 1440 et 390 px (catalogue 196 cartes, Europe 50, Asie 32, tri A→Z, recherche accentuée, région inconnue ignorée, aucun débordement horizontal, aucune erreur JS) ; seed complet 196 destinations / 784 paquets en ~0,15 s ; page `/destinations` ~165 Ko et ~30 ms en local.
 - **Limites** : offres et prix toujours synthétiques et marqués démo ; les 196 entrées incluent des territoires et entrées spéciales ; les catégories « Régions », « Mondiaux » et « Villes » de yesim ne sont pas reprises comme produits (seuls les pays et le filtrage par région sont couverts) ; production réelle toujours bloquée (identité légale, comptes Stripe/Airalo, persistance) ; placeholders juridiques inchangés.
 - **Statut** : catalogue et filtres prêts à déployer en démo Vercel.
+
+---
+
+## 2026-12-19 — Intégration MePAYE (agrégateur de paiement)
+
+- **Demande propriétaire** : « on passe à l'agrégateur de payement. on va utiliser mepaye ».
+- **Documentation officielle consultée** : `https://mepaye.com/developpeur/docs` (API Paiement v1 : `POST /api/v1/payments` idempotent, page hébergée `pay.mepaye.com`, webhook signé `X-Mepaye-Signature: sha256=…`, `GET /api/v1/payments/{id}`, statuts canoniques `payment_status`, mode test `mp_test_`, aucun endpoint de remboursement documenté).
+- **Fait** :
+  - `app/src/integrations/payment/mepaye.js` : adaptateur MePAYE (création avec `Idempotency-Key`, achat en unités mineures, `success_url` de retour, vérification GET, gestion d'erreurs API, refus explicite du remboursement non documenté) et vérification HMAC de signature.
+  - `app/src/config.js` : variables `MEPAYE_API_KEY`, `MEPAYE_WEBHOOK_SECRET`, `MEPAYE_BASE_URL` ; validation production (clé `mp_live_` obligatoire, secret webhook requis, base HTTPS).
+  - `app/src/services/payments.js` : `syncMepayePayment` (identifiant/référence/montant/devise vérifiés, `payment_status` seul juge, `pending`/inconnu jamais livré, échecs confirmés annulés) et `reconcilePendingMepayePayments`.
+  - `app/src/app.js` : webhook `POST /api/webhooks/mepaye` (corps brut, signature, GET de vérification, idempotence), synchronisation au retour sur `/order/:token` et `/compte/commandes/:id` (throttle 3 s).
+  - `app/scripts/sync-mepaye.js` + `npm run sync:mepaye` : reprise planifiée des paiements en attente.
+  - `app/.env.example`, `docs/saas/decisions.md` (D-012), `docs/saas/architecture.md`, `README.md` mis à jour.
+  - Tests : configuration/signature/client MePAYE en unitaire ; parcours intégration complet (webhook invalide/pending/paid/failed, retour sans webhook, statut hérité ignoré, montant incohérent, reprise cron, remboursement bloqué, paiement `test` refusé en production).
+- **Vérifié** : `npm test` → 22 pass / 0 fail ; `npm run test:e2e` → E2E OK ; `node --check` et `git diff --check` propres.
+- **Limites** : aucun compte MePAYE, aucune clé réelle, aucun appel réseau réel ni encaissement ; remboursement manuel depuis MePAYE ; boutique MePAYE à configurer en EUR et webhook vers `/api/webhooks/mepaye` ; `sync:mepaye` et `process-jobs` à planifier en production.
+- **Webhook MePAYE créé le 19 déc. 2026** : URL actuelle de la démo `https://esim-gamma-drab.vercel.app/api/webhooks/mepaye` (à remplacer par le domaine de production définitif), événements `payment.succeeded` et `payment.failed`. La démo Vercel reste en `APP_ENV=demo`, `PAYMENT_PROVIDER=fixture`, `SUPPLIER_PROVIDER=fixture` ; `MEPAYE_API_KEY` et `MEPAYE_WEBHOOK_SECRET` ne sont pas configurés dans Vercel (seuls les noms des variables existantes ont été vérifiés). `/api/webhooks/mepaye` répond `404` sur la démo et aucun paiement réel n'y est activé. Aucune clé ni secret n'a été affiché, commité ou envoyé dans le chat.

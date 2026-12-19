@@ -4,6 +4,7 @@ import crypto from 'node:crypto';
 import { encryptJson, decryptJson, hashPassword, verifyPassword, hmacSha256Hex, parseEncryptionKey } from '../src/lib/crypto.js';
 import { loadConfig, validateRuntimeConfig } from '../src/config.js';
 import { verifyStripeSignature } from '../src/integrations/payment/stripe.js';
+import { verifyMepayeSignature, normalizeMepayePaymentStatus, createMepayePaymentProvider } from '../src/integrations/payment/mepaye.js';
 import { mapAiraloOrderResponse, stripHtml, createAiraloSupplier } from '../src/integrations/supplier/airalo.js';
 import { _internals } from '../src/app.js';
 import { renderMarkdown } from '../src/lib/markdown.js';
@@ -66,6 +67,108 @@ test('configuration : développement fixture valide, production stricte', () => 
   assert.ok(validateRuntimeConfig(loadConfig({
     APP_ENV: 'development', APP_ENCRYPTION_KEY: KEY, PAYMENT_PROVIDER: 'fixture', SUPPLIER_PROVIDER: 'fixture',
   })).some((e) => e.includes('ALLOW_FIXTURE_PAYMENTS=1')));
+});
+
+test('configuration et signature webhook MePAYE', () => {
+  const prodBase = {
+    APP_ENV: 'production', APP_URL: 'https://exemple.test', APP_ENCRYPTION_KEY: KEY,
+    PAYMENT_PROVIDER: 'mepaye', SUPPLIER_PROVIDER: 'airalo',
+    AIRALO_CLIENT_ID: 'id_factice', AIRALO_CLIENT_SECRET: 'secret_factice',
+  };
+  const missing = validateRuntimeConfig(loadConfig(prodBase));
+  assert.ok(missing.some((e) => e.includes('MEPAYE_API_KEY')));
+  const testKey = validateRuntimeConfig(loadConfig({
+    ...prodBase, MEPAYE_API_KEY: 'mp_test_factice', MEPAYE_WEBHOOK_SECRET: 'whsec_factice',
+  }));
+  assert.ok(testKey.some((e) => e.includes('mp_live_')));
+  const insecureBase = validateRuntimeConfig(loadConfig({
+    ...prodBase, MEPAYE_API_KEY: 'mp_live_factice', MEPAYE_WEBHOOK_SECRET: 'whsec_factice', MEPAYE_BASE_URL: 'http://mepaye.test',
+  }));
+  assert.ok(insecureBase.some((e) => e.includes('MEPAYE_BASE_URL')));
+  const ready = validateRuntimeConfig(loadConfig({
+    ...prodBase, MEPAYE_API_KEY: 'mp_live_factice', MEPAYE_WEBHOOK_SECRET: 'whsec_factice',
+  }));
+  assert.deepEqual(ready, []);
+  const devTestKey = validateRuntimeConfig(loadConfig({
+    APP_ENV: 'development', APP_ENCRYPTION_KEY: KEY, PAYMENT_PROVIDER: 'mepaye',
+    MEPAYE_API_KEY: 'mp_test_factice', MEPAYE_WEBHOOK_SECRET: 'whsec_factice', SUPPLIER_PROVIDER: 'fixture',
+  }));
+  assert.deepEqual(devTestKey, []);
+
+  const secret = 'whsec_test_factice';
+  const body = JSON.stringify({ event: 'payment.succeeded', data: { id: 'pay_1' } });
+  const signature = `sha256=${hmacSha256Hex(secret, body)}`;
+  const ok = verifyMepayeSignature(Buffer.from(body), signature, secret);
+  assert.equal(ok.valid, true);
+  assert.equal(ok.event.data.id, 'pay_1');
+  assert.equal(verifyMepayeSignature(body, 'sha256=deadbeef', secret).reason, 'malformed_header');
+  assert.equal(verifyMepayeSignature(body, `sha256=${hmacSha256Hex(secret, `${body} `)}`, secret).reason, 'signature_mismatch');
+  assert.equal(verifyMepayeSignature(body, '', secret).reason, 'missing_signature');
+  assert.equal(verifyMepayeSignature('pas du json', `sha256=${hmacSha256Hex(secret, 'pas du json')}`, secret).reason, 'invalid_json');
+});
+
+test('client MePAYE : paiement idempotent, vérification GET, erreurs et remboursement bloqué', async () => {
+  const calls = [];
+  const fakeFetch = async (url, options = {}) => {
+    const parsedBody = options.body ? JSON.parse(options.body) : null;
+    calls.push({ url: String(url), method: options.method || 'GET', headers: options.headers || {}, body: parsedBody });
+    const json = (status, payload) => ({ ok: status >= 200 && status < 300, status, async json() { return payload; } });
+    if (url === 'https://mepaye.test/api/v1/payments' && options.method === 'POST') {
+      return json(200, {
+        id: 'pay_123', status: 'pending', payment_status: 'pending', test: false,
+        payment_url: 'https://pay.mepaye.com/checkout/pay_123', externalReference: 'TRK-1', idempotent_replay: false,
+      });
+    }
+    if (url === 'https://mepaye.test/api/v1/payments/pay_123') {
+      return json(200, {
+        id: 'pay_123', externalReference: 'TRK-1', payment_status: 'paid', status: 'PAID',
+        amount: 490, currency: 'EUR', test: false,
+      });
+    }
+    if (url === 'https://mepaye.test/api/v1/payments/pay_error') {
+      return json(422, { error: { code: 'currency_mismatch', message: 'Devise invalide' } });
+    }
+    return json(404, { error: { code: 'payment_not_found', message: 'Introuvable' } });
+  };
+  const provider = createMepayePaymentProvider({
+    mepayeApiKey: 'mp_live_factice', mepayeBaseUrl: 'https://mepaye.test/', appUrl: 'https://treksim.test',
+  }, { fetchImpl: fakeFetch });
+  const order = {
+    id: 'order-1', reference: 'TRK-1', email: 'voyageur@example.test', total_cents: 490,
+    currency: 'EUR', package_label: '1 Go', destination_name: 'Portugal', rawToken: 'tok_abc',
+  };
+  const created = await provider.createCheckout({ order });
+  assert.deepEqual(created, { providerRef: 'pay_123', redirectUrl: 'https://pay.mepaye.com/checkout/pay_123' });
+  const post = calls[0];
+  assert.equal(post.url, 'https://mepaye.test/api/v1/payments');
+  assert.equal(post.method, 'POST');
+  assert.equal(post.headers.Authorization, 'Bearer mp_live_factice');
+  assert.equal(post.headers['Idempotency-Key'], 'order-1');
+  assert.equal(post.headers['Content-Type'], 'application/json');
+  assert.deepEqual(post.body, {
+    amount: 490,
+    currency: 'EUR',
+    externalReference: 'TRK-1',
+    productName: '1 Go — Portugal',
+    buyer: { email: 'voyageur@example.test' },
+    success_url: 'https://treksim.test/order/tok_abc?paiement=retour',
+  });
+
+  const fetched = await provider.getPayment('pay_123');
+  assert.equal(fetched.payment_status, 'paid');
+  assert.equal(calls[1].url, 'https://mepaye.test/api/v1/payments/pay_123');
+  assert.equal(calls[1].method, 'GET');
+  assert.equal(calls[1].headers.Authorization, 'Bearer mp_live_factice');
+
+  await assert.rejects(provider.createCheckout({ order: { ...order, id: 'order-2', total_cents: 50 } }), (error) => error.code === 'MEPAYE_AMOUNT_TOO_LOW');
+  assert.equal(calls.length, 2);
+  await assert.rejects(provider.getPayment('pay_error'), (error) => error.code === 'currency_mismatch' && error.httpStatus === 422 && /Devise invalide/.test(error.message));
+  await assert.rejects(provider.refund({ order, payment: {} }), (error) => error.code === 'MEPAYE_REFUND_UNSUPPORTED');
+
+  assert.equal(normalizeMepayePaymentStatus({ payment_status: 'paid' }), 'paid');
+  assert.equal(normalizeMepayePaymentStatus({ payment_status: 'failed' }), 'failed');
+  assert.equal(normalizeMepayePaymentStatus({ payment_status: 'inconnu' }), 'pending');
+  assert.equal(normalizeMepayePaymentStatus({ status: 'PAID' }), 'pending');
 });
 
 test('signature webhook Stripe : HMAC valide, horodatage, secret et corps altérés', () => {
