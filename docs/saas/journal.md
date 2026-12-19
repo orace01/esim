@@ -319,3 +319,11 @@ Tenir ce journal à jour pour permettre la reprise après interruption. Chaque e
 - **Vérifié en ligne** : `/healthz` → 200, accueil → 200 (catalogue réel présent), page de commande d'une offre réelle → 200, webhook MePAYE sans signature → **401 `invalid_signature`** (secret bien configuré).
 - **Limites restantes** : wallet EchoRoam toujours à **0 USD** (recharge à faire par le propriétaire, puis commande test réelle sur autorisation explicite) ; URL du webhook dans le tableau de bord MePAYE encore sur l'ancien domaine Vercel — à basculer vers `https://treksim.treksim.workers.dev/api/webhooks/mepaye` (d'ici là, retour client + réconciliation cron 5 min couvrent les paiements) ; anciennes clés MePAYE conservées sur décision du propriétaire, rotation toujours recommandée à terme.
 - **Tests** : aucun impact code (variables/secrets uniquement) ; vérifications HTTP réelles ci-dessus.
+
+---
+
+## 2026-12-19 — Webhook MePAYE basculé sur Cloudflare
+
+- **Fait par le propriétaire** : webhook recréé dans le tableau de bord MePAYE vers `https://treksim.treksim.workers.dev/api/webhooks/mepaye` (événements `payment.succeeded`/`payment.failed`, toggle actif) ; nouveau secret HMAC collé dans `app/.env.local`.
+- **Vérifié par l'agent** : secret mis à jour sur le Worker (valeur jamais affichée) ; notification de test signée avec ce secret → **404 `payment_not_found`** au lieu de 401, donc signature acceptée et interrogation MePAYE réelle sur un identifiant fictif (aucun paiement créé).
+- **Reste** : recharger le wallet EchoRoam (toujours 0 USD), puis commande test réelle à faible coût sur autorisation explicite du propriétaire.
