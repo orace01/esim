@@ -120,6 +120,68 @@ function sanitizeNext(value, fallback = '/compte') {
   return fallback;
 }
 
+function requestHost(req, config) {
+  if (config?.trustProxy && req?.headers?.['x-forwarded-host']) {
+    return String(req.headers['x-forwarded-host']).split(',')[0].trim();
+  }
+  return String(req?.headers?.host || '');
+}
+
+function isWorkersDevHost(host) {
+  const value = String(host || '').trim().toLowerCase();
+  if (!value) return false;
+  const hostname = value.startsWith('[') ? value.slice(1, value.indexOf(']')) : value.split(':')[0];
+  return hostname === 'workers.dev' || hostname.endsWith('.workers.dev');
+}
+
+function xRobotsTagForHost(host) {
+  return isWorkersDevHost(host) ? 'noindex, nofollow' : null;
+}
+
+function absoluteAppUrl(config, pathname = '/') {
+  const base = String(config?.appUrl || '').replace(/\/+$/, '');
+  const path = String(pathname || '/').startsWith('/') ? String(pathname) : `/${pathname}`;
+  return `${base}${path}`;
+}
+
+function escapeXml(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
+}
+
+function normalizeUrlPath(rawPath) {
+  const value = String(rawPath || '');
+  if (!value.startsWith('/')) return value;
+  let normalized = value.replace(/\/{2,}/g, '/');
+  if (normalized.length > 1) normalized = normalized.replace(/\/+$/, '');
+  return normalized || '/';
+}
+
+function sitemapLastmod(updatedAt) {
+  if (!updatedAt) return null;
+  const date = new Date(String(updatedAt));
+  if (Number.isNaN(date.getTime())) return null;
+  return date.toISOString();
+}
+
+function buildSitemapXml(config, destinations = []) {
+  const entries = [
+    { loc: absoluteAppUrl(config, '/') },
+    { loc: absoluteAppUrl(config, '/destinations') },
+    { loc: absoluteAppUrl(config, '/contact') },
+    ...destinations.map((destination) => ({
+      loc: absoluteAppUrl(config, `/esim/${encodeURIComponent(String(destination.slug || ''))}`),
+      lastmod: sitemapLastmod(destination.updated_at),
+    })),
+  ];
+  const urls = entries.map((entry) => `  <url><loc>${escapeXml(entry.loc)}</loc>${entry.lastmod ? `<lastmod>${escapeXml(entry.lastmod)}</lastmod>` : ''}</url>`);
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join('\n')}\n</urlset>\n`;
+}
+
 function parsePriceToCents(value) {
   const raw = String(value ?? '').trim().replace(',', '.');
   if (!/^\d{1,5}(\.\d{1,2})?$/.test(raw)) return null;
@@ -236,7 +298,11 @@ export function createApp({ config, db, supplier, paymentProvider, logger: log =
       res.writeHead(status, merged);
     }
     function html(status, body, headers = {}) {
-      writeHead(status, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', ...headers });
+      const merged = { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', ...headers };
+      if (ctx.workersDevHost && !Object.keys(merged).some((key) => key.toLowerCase() === 'x-robots-tag')) {
+        merged['X-Robots-Tag'] = 'noindex, nofollow';
+      }
+      writeHead(status, merged);
       res.end(body);
     }
     function redirect(location, status = 303, headers = {}) {
@@ -247,9 +313,9 @@ export function createApp({ config, db, supplier, paymentProvider, logger: log =
       writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...headers });
       res.end(JSON.stringify(payload));
     }
-    function render({ status = 200, title, description = '', content, user = ctx.user, noindex = false, bodyClass = '', headers = {} }) {
+    function render({ status = 200, title, description = '', content, user = ctx.user, noindex = false, robots = '', canonical = '', bodyClass = '', headers = {} }) {
       const demoCatalog = !config.production && getSetting(db, 'catalog_source', 'inconnu') === 'demo';
-      html(status, layout({ title, description, user, csrfToken: ctx.csrfToken, demoCatalog, content, noindex, bodyClass }), headers);
+      html(status, layout({ title, description, user, csrfToken: ctx.csrfToken, demoCatalog, content, noindex, robots, canonical, bodyClass }), headers);
     }
     function renderError(status, title, message, headers = {}) {
       html(status, layout({ title, description: message, user: ctx.user, csrfToken: ctx.csrfToken, demoCatalog: !config.production && getSetting(db, 'catalog_source', 'inconnu') === 'demo', content: errorPage({ status, title, message }), noindex: true }), headers);
@@ -305,9 +371,22 @@ export function createApp({ config, db, supplier, paymentProvider, logger: log =
   }
 
   async function handle(req, res) {
+    const rawMethod = req.method || 'GET';
+    // HEAD est traité comme GET ; le corps est supprimé dans handler().
+    const method = rawMethod === 'HEAD' ? 'GET' : rawMethod;
+    const rawUrl = String(req.url || '/');
+    const rawPathEnd = rawUrl.search(/[?#]/);
+    const rawPath = rawPathEnd === -1 ? rawUrl : rawUrl.slice(0, rawPathEnd);
+    const normalizedPath = normalizeUrlPath(rawPath);
+    const isApiPath = rawPath === '/api' || rawPath.startsWith('/api/');
+    if ((rawMethod === 'GET' || rawMethod === 'HEAD') && !isApiPath && normalizedPath !== rawPath) {
+      const location = `${normalizedPath}${rawUrl.slice(rawPath.length)}`;
+      res.writeHead(308, { ...SECURITY_HEADERS, Location: location, 'Cache-Control': 'no-store' });
+      res.end();
+      return;
+    }
     const url = new URL(req.url, 'http://internal.local');
     const pathname = url.pathname;
-    const method = req.method || 'GET';
     const query = url.searchParams;
     const cookies = parseCookies(req.headers.cookie);
     const ip = clientIp(req, config);
@@ -337,8 +416,15 @@ export function createApp({ config, db, supplier, paymentProvider, logger: log =
       return;
     }
     if (pathname === '/robots.txt' && method === 'GET') {
-      const body = 'User-agent: *\nDisallow: /admin\nDisallow: /compte\nDisallow: /order\nDisallow: /commande\nDisallow: /demo-paiement\nDisallow: /api/\n';
+      const body = `User-agent: *\nDisallow: /admin\nDisallow: /compte\nDisallow: /order\nDisallow: /commande\nDisallow: /demo-paiement\nDisallow: /api/\nSitemap: ${absoluteAppUrl(config, '/sitemap.xml')}\n`;
       res.writeHead(200, { ...SECURITY_HEADERS, 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'public, max-age=300' });
+      res.end(body);
+      return;
+    }
+    if (pathname === '/sitemap.xml' && method === 'GET') {
+      const destinations = db.prepare('SELECT slug, updated_at FROM destinations WHERE is_active = 1 ORDER BY slug ASC').all();
+      const body = buildSitemapXml(config, destinations);
+      res.writeHead(200, { ...SECURITY_HEADERS, 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'public, max-age=300' });
       res.end(body);
       return;
     }
@@ -350,6 +436,7 @@ export function createApp({ config, db, supplier, paymentProvider, logger: log =
       requestCookies: cookies,
       cookies: [],
       setCsrfCookie: false,
+      workersDevHost: isWorkersDevHost(requestHost(req, config)),
     };
     if (!ctx.csrfToken) {
       ctx.csrfToken = randomToken(32);
@@ -555,6 +642,7 @@ export function createApp({ config, db, supplier, paymentProvider, logger: log =
       h.render({
         title: 'eSIM de voyage et forfaits data internationaux',
         description: 'TrekSIM : forfaits eSIM data pour vos voyages. Choisissez une destination, payez en ligne et recevez votre QR code d’installation.',
+        canonical: absoluteAppUrl(config, '/'),
         content: homePage({ destinations: listDestinations(db), regions: listDestinationRegions(db), searchParams: query, user: ctx.user }),
       });
       return;
@@ -580,6 +668,12 @@ export function createApp({ config, db, supplier, paymentProvider, logger: log =
       h.render({
         title: q ? `Destinations eSIM — recherche « ${q} »` : region ? `Destinations eSIM — ${region}` : 'Destinations eSIM',
         description: 'Trouvez votre forfait eSIM data parmi nos destinations : Europe, Asie, Afrique, Moyen-Orient, Amériques, Caraïbes et Océanie.',
+        canonical: q
+          ? absoluteAppUrl(config, '/destinations')
+          : region
+            ? absoluteAppUrl(config, `/destinations?region=${encodeURIComponent(region)}`)
+            : absoluteAppUrl(config, '/destinations'),
+        robots: q ? 'noindex, follow' : '',
         content: destinationsPage({ destinations, total, regions, region, query: q, sort, user: ctx.user, searchParams: query }),
       });
       return;
@@ -600,6 +694,7 @@ export function createApp({ config, db, supplier, paymentProvider, logger: log =
       h.render({
         title: `eSIM ${destination.name_fr} — forfaits data`,
         description: `${destination.summary_fr} Comparez les forfaits data, la validité et les prix en euros pour votre voyage.`,
+        canonical: absoluteAppUrl(config, `/esim/${encodeURIComponent(destination.slug)}`),
         content: destinationPage({ destination, packages, relatedDestinations, searchParams: query }),
         bodyClass: packages.length ? 'destination-page has-mobile-buy-bar' : 'destination-page',
       });
@@ -784,6 +879,7 @@ export function createApp({ config, db, supplier, paymentProvider, logger: log =
       h.render({
         title: 'Support et contact',
         description: 'Contactez le support TrekSIM pour une question sur une commande, l’installation d’une eSIM ou un remboursement.',
+        canonical: absoluteAppUrl(config, '/contact'),
         content: contactPage({ user: ctx.user, successRef, error: null, values: { order_reference: query.get('commande') || '' }, csrfToken: ctx.csrfToken }),
       });
       return;
@@ -838,6 +934,7 @@ export function createApp({ config, db, supplier, paymentProvider, logger: log =
       h.render({
         title,
         description: `${title} — TrekSIM (version de travail).`,
+        noindex: true,
         content: legalPage({ title, html: renderMarkdown(markdown.replace(/^\s*#\s+[^\n]*\n+/, '')) }),
         bodyClass: 'legal-page',
       });
@@ -1169,6 +1266,13 @@ export function createApp({ config, db, supplier, paymentProvider, logger: log =
   }
 
   async function handler(req, res) {
+    if (req.method === 'HEAD' && typeof res.end === 'function') {
+      const originalEnd = res.end.bind(res);
+      res.end = (...args) => {
+        const callback = args.find((arg) => typeof arg === 'function');
+        return callback ? originalEnd(callback) : originalEnd();
+      };
+    }
     try {
       await handle(req, res);
     } catch (error) {
@@ -1181,8 +1285,11 @@ export function createApp({ config, db, supplier, paymentProvider, logger: log =
         return;
       }
       const headers = { ...SECURITY_HEADERS, 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' };
+      const robotsTag = xRobotsTagForHost(requestHost(req, config));
+      if (robotsTag) headers['X-Robots-Tag'] = robotsTag;
       if (error instanceof HttpError) {
         if (String(req.url || '').startsWith('/api/')) {
+          delete headers['X-Robots-Tag'];
           headers['Content-Type'] = 'application/json; charset=utf-8';
           if (error.retryAfter) headers['Retry-After'] = String(error.retryAfter);
           res.writeHead(status, headers);
@@ -1219,4 +1326,4 @@ export function createApp({ config, db, supplier, paymentProvider, logger: log =
   return { handler, pumpJobs, limiter };
 }
 
-export const _internals = { parseCookies, cookieHeader, sanitizeNext, parsePriceToCents, createRateLimiter };
+export const _internals = { parseCookies, cookieHeader, sanitizeNext, parsePriceToCents, createRateLimiter, requestHost, isWorkersDevHost, xRobotsTagForHost, absoluteAppUrl, escapeXml, normalizeUrlPath, sitemapLastmod, buildSitemapXml };

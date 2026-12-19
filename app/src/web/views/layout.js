@@ -4,7 +4,8 @@ import { ASSET_VERSIONS } from '../../generated.js';
 const CSS_VERSION = ASSET_VERSIONS.css;
 const JS_VERSION = ASSET_VERSIONS.js;
 
-export function layout({ title, description = '', user = null, csrfToken = '', demoCatalog = false, content = '', noindex = false, bodyClass = '' }) {
+export function layout({ title, description = '', user = null, csrfToken = '', demoCatalog = false, content = '', noindex = false, robots = '', canonical = '', bodyClass = '' }) {
+  const robotsContent = robots || (noindex ? 'noindex, nofollow' : '');
   const staff = user && (user.role === 'admin' || user.role === 'support');
   return `<!doctype html>
 <html lang="fr">
@@ -13,7 +14,8 @@ export function layout({ title, description = '', user = null, csrfToken = '', d
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>${escapeHtml(title)} — TrekSIM</title>
   <meta name="description" content="${escapeHtml(description || 'Forfaits eSIM data pour voyager : choisissez votre destination, payez en ligne et recevez votre QR code.')}">
-  ${noindex ? '<meta name="robots" content="noindex, nofollow">' : ''}
+  ${robotsContent ? `<meta name="robots" content="${escapeHtml(robotsContent)}">` : ''}
+  ${canonical ? `<link rel="canonical" href="${escapeHtml(canonical)}">` : ''}
   <link rel="stylesheet" href="/static/styles.css?v=${CSS_VERSION}">
   <script src="/static/app.js?v=${JS_VERSION}" defer></script>
 </head>
