@@ -137,7 +137,7 @@ Points à trancher avant lancement : hébergement, domaine, TLS, sauvegardes tes
 ## 8. Écarts connus et limites
 
 - Aucun e-mail réel n'est envoyé (pas de réinitialisation de mot de passe, pas de confirmation de commande par e-mail) : le lien de suivi est affiché à l'écran après paiement.
-- MePAYE : adaptateur, webhook signé, vérification serveur, retour client et reprise codés et testés en fixtures ; aucun appel réel, aucune clé ni compte marchand fournis. La boutique MePAYE doit être en EUR et le webhook pointer vers `/api/webhooks/mepaye`.
+- MePAYE : adaptateur, webhook signé, vérification serveur, retour client et reprise codés et testés en fixtures ; activé en live sur la démo Vercel le 19 déc. 2026 avec clé/webhook réels et eSIM encore simulées, sans aucun paiement réel déclenché ni vente lancée. La boutique MePAYE doit être en EUR et le webhook pointe actuellement vers `/api/webhooks/mepaye` sur l'URL de démo, à basculer vers le domaine final.
 - Stripe : adaptateur conservé ; aucun appel réel effectué.
 - Airalo : adaptateur et mapping codés et testés en fixtures (endpoints v2 : token, commande, recherche de commande, catalogue paginé) ; **aucun appel réel effectué**.
 - Pas de multi-tenant : application mono-organisation ; l'« isolation » testée est le contrôle d'accès objet client/staff.
