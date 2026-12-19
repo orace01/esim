@@ -85,17 +85,17 @@ export function homePage({ destinations, regions = [], searchParams, user }) {
         <article class="card step-card">
           <span class="step-num">1</span>
           <h3>Choisissez votre forfait</h3>
-          <p>Comparez les données et la durée selon votre destination.</p>
+          <p>Choisissez votre forfait selon votre destination.</p>
         </article>
         <article class="card step-card">
           <span class="step-num">2</span>
-          <h3>Payez en ligne</h3>
-          <p>En invité ou avec votre compte, via un paiement sécurisé.</p>
+          <h3>Payez en un clic</h3>
+          <p>Payez par Mobile Money (MoMo) ou carte, où que vous soyez.</p>
         </article>
         <article class="card step-card">
           <span class="step-num">3</span>
-          <h3>Installez votre eSIM</h3>
-          <p>Recevez votre QR code après paiement. Installez-le avant le départ, activez à l’arrivée.</p>
+          <h3>Activez votre eSIM</h3>
+          <p>L’activation se fait en quelques secondes.</p>
         </article>
       </div>
     </div>
