@@ -38,12 +38,6 @@ export function layout({ title, description = '', user = null, csrfToken = '', d
         <span class="nav-toggle-icon" aria-hidden="true"><span></span><span></span><span></span></span>
         <span class="nav-toggle-label" data-nav-label>${escapeHtml(t('menu_word'))}</span>
       </button>
-      <div class="pref-switcher">
-            <span class="pref-lang" role="group" aria-label="${escapeHtml(t('language_label'))}">
-              <a href="/langue/fr?next=${next}" class="pref-link${effectiveLang === 'fr' ? ' is-active' : ''}" aria-current="${effectiveLang === 'fr' ? 'true' : 'false'}">FR</a>
-              <a href="/langue/en?next=${next}" class="pref-link${effectiveLang === 'en' ? ' is-active' : ''}" aria-current="${effectiveLang === 'en' ? 'true' : 'false'}">EN</a>
-            </span>
-      </div>
       <div class="site-menu" id="site-menu" data-site-menu>
         <nav class="main-nav" aria-label="Navigation principale">
           <a href="/destinations">${escapeHtml(t('nav_destinations'))}</a>
@@ -62,6 +56,12 @@ export function layout({ title, description = '', user = null, csrfToken = '', d
             : `<a class="btn btn-ghost btn-sm" href="/inscription">${escapeHtml(t('create_account'))}</a>
                <a class="btn btn-dark btn-sm" href="/connexion">${escapeHtml(t('login_word'))}</a>`}
         </div>
+      </div>
+      <div class="pref-switcher">
+            <span class="pref-lang" role="group" aria-label="${escapeHtml(t('language_label'))}">
+              <a href="/langue/fr?next=${next}" class="pref-link${effectiveLang === 'fr' ? ' is-active' : ''}" aria-current="${effectiveLang === 'fr' ? 'true' : 'false'}">FR</a>
+              <a href="/langue/en?next=${next}" class="pref-link${effectiveLang === 'en' ? ' is-active' : ''}" aria-current="${effectiveLang === 'en' ? 'true' : 'false'}">EN</a>
+            </span>
       </div>
     </div>
   </header>
