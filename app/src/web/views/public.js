@@ -81,28 +81,6 @@ export function homePage({ destinations, regions = [], searchParams, user }) {
     </div>
   </section>
 
-  <section class="sheet-section" aria-labelledby="titres-populaires">
-    <div class="container">
-      <div class="sheet">
-        ${alerts({ notice, error })}
-        <div class="section-head">
-          <div>
-            <h2 id="titres-populaires">Destinations populaires</h2>
-          </div>
-          <a class="btn btn-ghost" href="/destinations">Toutes les destinations (${total}) ${ICONS.arrow}</a>
-        </div>
-        ${regions.length ? `<nav class="filter-chips" aria-label="Parcourir par région">
-          <a class="filter-chip" href="/destinations">Toutes <span>${total}</span></a>
-          ${regions.map((r) => `<a class="filter-chip" href="${escapeHtml(destinationsUrl({ region: r.region }))}">${escapeHtml(r.region)} <span>${Number(r.count)}</span></a>`).join('')}
-        </nav>` : ''}
-        <div class="grid-4">
-          ${popular.map(destinationCard).join('')}
-        </div>
-        <p class="small muted sheet-note">Votre téléphone doit être compatible eSIM et désimlocké.</p>
-      </div>
-    </div>
-  </section>
-
   <section class="section section-alt" id="comment-ca-marche" aria-labelledby="titre-comment">
     <div class="container">
       <div class="section-head">
@@ -127,6 +105,28 @@ export function homePage({ destinations, regions = [], searchParams, user }) {
           <h3>Installez votre eSIM</h3>
           <p>Recevez votre QR code après paiement. Installez-le avant le départ, activez à l’arrivée.</p>
         </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="sheet-section" aria-labelledby="titres-populaires">
+    <div class="container">
+      <div class="sheet">
+        ${alerts({ notice, error })}
+        <div class="section-head">
+          <div>
+            <h2 id="titres-populaires">Destinations populaires</h2>
+          </div>
+          <a class="btn btn-ghost" href="/destinations">Toutes les destinations (${total}) ${ICONS.arrow}</a>
+        </div>
+        ${regions.length ? `<nav class="filter-chips" aria-label="Parcourir par région">
+          <a class="filter-chip" href="/destinations">Toutes <span>${total}</span></a>
+          ${regions.map((r) => `<a class="filter-chip" href="${escapeHtml(destinationsUrl({ region: r.region }))}">${escapeHtml(r.region)} <span>${Number(r.count)}</span></a>`).join('')}
+        </nav>` : ''}
+        <div class="grid-4">
+          ${popular.map(destinationCard).join('')}
+        </div>
+        <p class="small muted sheet-note">Votre téléphone doit être compatible eSIM et désimlocké.</p>
       </div>
     </div>
   </section>
