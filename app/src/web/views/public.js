@@ -85,12 +85,12 @@ export function homePage({ destinations, regions = [], searchParams, user }) {
         <article class="card step-card">
           <span class="step-num">1</span>
           <h3>Choisissez votre forfait</h3>
-          <p>Choisissez votre forfait selon votre destination.</p>
+          <p>Choisissez le nombre de gigas que vous voulez.</p>
         </article>
         <article class="card step-card">
           <span class="step-num">2</span>
           <h3>Payez en un clic</h3>
-          <p>Payez par Mobile Money (MoMo) ou carte, où que vous soyez.</p>
+          <p>Payez ou rechargez depuis n’importe quel pays, par n’importe quel moyen de paiement.</p>
         </article>
         <article class="card step-card">
           <span class="step-num">3</span>
