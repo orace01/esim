@@ -58,6 +58,7 @@ export function homePage({ destinations, regions = [], searchParams, user }) {
         <span class="pill-badge">${ICONS.globe}<span>eSIM data de voyage</span></span>
       </div>
       <h1 class="hero-title">Votre eSIM data,<br class="hide-sm"> prête avant le départ.</h1>
+      <p class="lead hero-lead">Choisissez votre destination, payez en ligne et activez votre eSIM en quelques secondes.</p>
       <form class="search-form search-pill" method="get" action="/destinations" role="search" data-destination-search data-destinations="${escapeHtml(safeJson(searchIndex))}">
         <label class="sr-only" for="destination-search">Où allez-vous ?</label>
         <span class="search-icon" aria-hidden="true">${ICONS.search}</span>
