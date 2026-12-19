@@ -327,3 +327,12 @@ Tenir ce journal à jour pour permettre la reprise après interruption. Chaque e
 - **Fait par le propriétaire** : webhook recréé dans le tableau de bord MePAYE vers `https://treksim.treksim.workers.dev/api/webhooks/mepaye` (événements `payment.succeeded`/`payment.failed`, toggle actif) ; nouveau secret HMAC collé dans `app/.env.local`.
 - **Vérifié par l'agent** : secret mis à jour sur le Worker (valeur jamais affichée) ; notification de test signée avec ce secret → **404 `payment_not_found`** au lieu de 401, donc signature acceptée et interrogation MePAYE réelle sur un identifiant fictif (aucun paiement créé).
 - **Reste** : recharger le wallet EchoRoam (toujours 0 USD), puis commande test réelle à faible coût sur autorisation explicite du propriétaire.
+
+---
+
+## 2026-12-19 — Sélecteur de devises (8) et de langue FR/EN
+
+- **Demande propriétaire** : switch de devise (10 demandées, 8 choisies : EUR, USD, GBP, CAD, JPY, CNY, XOF, AED) et de langue (anglais/français), paiement dans la devise choisie, taux manuels dans les réglages.
+- **Fait** : préférences en cookies `treksim_lang`/`treksim_currency` (routes `/langue/:lang`, `/devise/:code` ou `?devise=`, retour 303 vers la page courante) ; actuel modules `app/src/lib/currencies.js` (taux par défaut par EUR, surchargeables par réglages DB `fx_per_eur_<CODE>`, zéro décimale JPY/XOF) et `app/src/lib/i18n.js` (dictionnaires FR/EN) ; sélecteur FR/EN + devise dans l'en-tête (masqué pour le staff, admin en français) ; pages publiques, commande, compte, connexion/inscription et suivi traduits (textes FR d'origine inchangés par défaut) ; prix catalogue convertis depuis la base EUR, commandes créées et encaissées dans la devise choisie (montant converti à la création, `orders.currency` = devise cible).
+- **Vérifié** : `npm test` → **40 pass / 0 fail** (dont commande complète en USD livrée en anglais) ; déployé sur Cloudflare (version `3f53c50e`) et confirmé en ligne (accueil EN, checkout converti 3,90 € → 4,21 $US, route `/devise` → cookie).
+- **Limites** : le paiement multi-devises reste à prouver contre MePAYE réel (boutique documentée en EUR — la commande test réelle tranchera ; repli affichage-seul possible sans refonte) ; erreurs/back-office partiellement en français ; pages légales en français ; noms de destinations EN via `name_en` quand disponible.

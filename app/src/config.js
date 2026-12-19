@@ -6,6 +6,8 @@ export const APP_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)
 export const TERMS_VERSION = '2026-12-18';
 export const COOKIE_SESSION = 'treksim_session';
 export const COOKIE_CSRF = 'treksim_csrf';
+export const COOKIE_LANG = 'treksim_lang';
+export const COOKIE_CURRENCY = 'treksim_currency';
 
 export function loadEnvFiles(root = APP_ROOT) {
   for (const name of ['.env.local', '.env']) {

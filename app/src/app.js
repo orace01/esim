@@ -4,7 +4,9 @@ import path from 'node:path';
 import QRCode from 'qrcode';
 import QRCodeCore from 'qrcode/lib/core/qrcode.js';
 import SvgTag from 'qrcode/lib/renderer/svg-tag.js';
-import { APP_ROOT, COOKIE_CSRF, COOKIE_SESSION, TERMS_VERSION } from './config.js';
+import { APP_ROOT, COOKIE_CSRF, COOKIE_CURRENCY, COOKIE_LANG, COOKIE_SESSION, TERMS_VERSION } from './config.js';
+import { resolveLang, translate, translateTitle } from './lib/i18n.js';
+import { CURRENCIES, getFxRates, resolveCurrency } from './lib/currencies.js';
 import { audit, getSetting, newId, nowIso, tx } from './db.js';
 import { randomToken, sha256Hex, timingSafeEqualStr } from './lib/crypto.js';
 import { logger } from './lib/logger.js';
@@ -315,10 +317,10 @@ export function createApp({ config, db, supplier, paymentProvider, logger: log =
     }
     function render({ status = 200, title, description = '', content, user = ctx.user, noindex = false, robots = '', canonical = '', bodyClass = '', headers = {} }) {
       const demoCatalog = !config.production && getSetting(db, 'catalog_source', 'inconnu') === 'demo';
-      html(status, layout({ title, description, user, csrfToken: ctx.csrfToken, demoCatalog, content, noindex, robots, canonical, bodyClass }), headers);
+      html(status, layout({ title: translateTitle(ctx.lang, title), description, user, csrfToken: ctx.csrfToken, demoCatalog, content, noindex, robots, canonical, bodyClass, lang: ctx.lang, currency: ctx.currency, currentPath: ctx.currentPath }), headers);
     }
     function renderError(status, title, message, headers = {}) {
-      html(status, layout({ title, description: message, user: ctx.user, csrfToken: ctx.csrfToken, demoCatalog: !config.production && getSetting(db, 'catalog_source', 'inconnu') === 'demo', content: errorPage({ status, title, message }), noindex: true }), headers);
+      html(status, layout({ title, description: message, user: ctx.user, csrfToken: ctx.csrfToken, demoCatalog: !config.production && getSetting(db, 'catalog_source', 'inconnu') === 'demo', content: errorPage({ status, title, message }), noindex: true, lang: ctx.lang, currency: ctx.currency, currentPath: ctx.currentPath }), headers);
     }
     return { writeHead, html, redirect, json, render, renderError };
   }
@@ -430,6 +432,10 @@ export function createApp({ config, db, supplier, paymentProvider, logger: log =
     }
 
     let csrfToken = cookies[COOKIE_CSRF] || '';
+    const lang = resolveLang(cookies[COOKIE_LANG], req.headers['accept-language']);
+    const currency = resolveCurrency(cookies[COOKIE_CURRENCY]);
+    const fxRates = getFxRates(db);
+    const ui = { lang, currency, fxRates, t: (key) => translate(lang, key) };
     const ctx = {
       user: getSessionUser(db, cookies[COOKIE_SESSION]),
       csrfToken,
@@ -437,6 +443,11 @@ export function createApp({ config, db, supplier, paymentProvider, logger: log =
       cookies: [],
       setCsrfCookie: false,
       workersDevHost: isWorkersDevHost(requestHost(req, config)),
+      lang,
+      currency,
+      fxRates,
+      ui,
+      currentPath: `${pathname}${url.search}`,
     };
     if (!ctx.csrfToken) {
       ctx.csrfToken = randomToken(32);
@@ -455,6 +466,24 @@ export function createApp({ config, db, supplier, paymentProvider, logger: log =
       ctx.csrfToken = randomToken(32);
       ctx.setCsrfCookie = true;
     };
+
+    // ---------- Préférences langue / devise ----------
+    if (method === 'GET' && (pathname.startsWith('/langue/') || pathname === '/devise' || pathname.startsWith('/devise/'))) {
+      const securePref = config.production || config.appUrl.startsWith('https://');
+      if (pathname.startsWith('/langue/')) {
+        const value = pathname.slice('/langue/'.length);
+        if (value === 'fr' || value === 'en') {
+          ctx.cookies.push(cookieHeader(COOKIE_LANG, value, { secure: securePref, sameSite: 'Lax', maxAge: 31536000 }));
+        }
+      } else {
+        const value = resolveCurrency(pathname.split('/')[2] || query.get('devise'));
+        if (CURRENCIES[value]) {
+          ctx.cookies.push(cookieHeader(COOKIE_CURRENCY, value, { secure: securePref, sameSite: 'Lax', maxAge: 31536000 }));
+        }
+      }
+      h.redirect(sanitizeNext(query.get('next') || '/'));
+      return;
+    }
 
     // ---------- Stripe webhook (raw body, no CSRF, signature verified) ----------
     if (pathname === '/api/webhooks/stripe' && method === 'POST') {
@@ -643,7 +672,7 @@ export function createApp({ config, db, supplier, paymentProvider, logger: log =
         title: 'eSIM de voyage et forfaits data internationaux',
         description: 'TrekSIM : forfaits eSIM data pour vos voyages. Choisissez une destination, payez en ligne et recevez votre QR code d’installation.',
         canonical: absoluteAppUrl(config, '/'),
-        content: homePage({ destinations: listDestinations(db), regions: listDestinationRegions(db), searchParams: query, user: ctx.user }),
+        content: homePage({ destinations: listDestinations(db), regions: listDestinationRegions(db), searchParams: query, user: ctx.user, ui: ctx.ui }),
       });
       return;
     }
@@ -674,7 +703,7 @@ export function createApp({ config, db, supplier, paymentProvider, logger: log =
             ? absoluteAppUrl(config, `/destinations?region=${encodeURIComponent(region)}`)
             : absoluteAppUrl(config, '/destinations'),
         robots: q ? 'noindex, follow' : '',
-        content: destinationsPage({ destinations, total, regions, region, query: q, sort, user: ctx.user, searchParams: query }),
+        content: destinationsPage({ destinations, total, regions, region, query: q, sort, user: ctx.user, searchParams: query, ui: ctx.ui }),
       });
       return;
     }
@@ -695,7 +724,7 @@ export function createApp({ config, db, supplier, paymentProvider, logger: log =
         title: `eSIM ${destination.name_fr} — forfaits data`,
         description: `${destination.summary_fr} Comparez les forfaits data, la validité et les prix en euros pour votre voyage.`,
         canonical: absoluteAppUrl(config, `/esim/${encodeURIComponent(destination.slug)}`),
-        content: destinationPage({ destination, packages, relatedDestinations, searchParams: query }),
+        content: destinationPage({ destination, packages, relatedDestinations, searchParams: query, ui: ctx.ui }),
         bodyClass: packages.length ? 'destination-page has-mobile-buy-bar' : 'destination-page',
       });
       return;
@@ -726,6 +755,7 @@ export function createApp({ config, db, supplier, paymentProvider, logger: log =
           notice: noticeMap[query.get('ok')] || null,
           error: errorMap[query.get('erreur')] || null,
           csrfToken: ctx.csrfToken,
+          ui: ctx.ui,
         }),
       });
       return;
@@ -746,7 +776,7 @@ export function createApp({ config, db, supplier, paymentProvider, logger: log =
       }
       let created;
       try {
-        created = createOrder(db, config, { sku, email, userId: ctx.user?.id || null });
+        created = createOrder(db, config, { sku, email, userId: ctx.user?.id || null, currency: ctx.currency, fxRates: ctx.fxRates });
       } catch (error) {
         if (error.code === 'PACKAGE_UNAVAILABLE') {
           h.redirect('/destinations?erreur=invalid_offer');
@@ -806,7 +836,7 @@ export function createApp({ config, db, supplier, paymentProvider, logger: log =
         h.render({
           title: `Paiement de démonstration — ${order.reference}`,
           noindex: true,
-          content: demoPaymentPage({ payment, order, token, csrfToken: ctx.csrfToken }),
+          content: demoPaymentPage({ payment, order, token, csrfToken: ctx.csrfToken, ui: ctx.ui }),
         });
         return;
       }
@@ -867,7 +897,7 @@ export function createApp({ config, db, supplier, paymentProvider, logger: log =
       h.render({
         title: `Commande ${order.reference}`,
         noindex: true,
-        content: publicOrderPage({ order, delivery, qrDataUrl, payment: latestPayment, publicToken: token, searchParams: query }),
+        content: publicOrderPage({ order, delivery, qrDataUrl, payment: latestPayment, publicToken: token, searchParams: query, ui: ctx.ui }),
       });
       return;
     }
@@ -880,7 +910,7 @@ export function createApp({ config, db, supplier, paymentProvider, logger: log =
         title: 'Support et contact',
         description: 'Contactez le support TrekSIM pour une question sur une commande, l’installation d’une eSIM ou un remboursement.',
         canonical: absoluteAppUrl(config, '/contact'),
-        content: contactPage({ user: ctx.user, successRef, error: null, values: { order_reference: query.get('commande') || '' }, csrfToken: ctx.csrfToken }),
+        content: contactPage({ user: ctx.user, successRef, error: null, values: { order_reference: query.get('commande') || '' }, csrfToken: ctx.csrfToken, ui: ctx.ui }),
       });
       return;
     }
@@ -914,8 +944,11 @@ export function createApp({ config, db, supplier, paymentProvider, logger: log =
           title: 'Support et contact',
           user: ctx.user,
           csrfToken: ctx.csrfToken,
+          lang: ctx.lang,
+          currency: ctx.currency,
+          currentPath: ctx.currentPath,
           demoCatalog: !config.production && getSetting(db, 'catalog_source', 'inconnu') === 'demo',
-          content: contactPage({ user: ctx.user, successRef: null, error: messages[error.code] || 'Votre demande n’a pas pu être enregistrée.', values, csrfToken: ctx.csrfToken }),
+          content: contactPage({ user: ctx.user, successRef: null, error: messages[error.code] || 'Votre demande n’a pas pu être enregistrée.', values, csrfToken: ctx.csrfToken, ui: ctx.ui }),
         }));
       }
       return;
@@ -935,7 +968,7 @@ export function createApp({ config, db, supplier, paymentProvider, logger: log =
         title,
         description: `${title} — TrekSIM (version de travail).`,
         noindex: true,
-        content: legalPage({ title, html: renderMarkdown(markdown.replace(/^\s*#\s+[^\n]*\n+/, '')) }),
+        content: legalPage({ title, html: renderMarkdown(markdown.replace(/^\s*#\s+[^\n]*\n+/, '')), ui: ctx.ui }),
         bodyClass: 'legal-page',
       });
       return;
@@ -944,7 +977,7 @@ export function createApp({ config, db, supplier, paymentProvider, logger: log =
     // ---------- Authentication ----------
     if (method === 'GET' && pathname === '/inscription') {
       if (ctx.user) { h.redirect('/compte'); return; }
-      h.render({ title: 'Créer un compte', noindex: true, content: registerPage({ csrfToken: ctx.csrfToken }) });
+      h.render({ title: 'Créer un compte', noindex: true, content: registerPage({ csrfToken: ctx.csrfToken, ui: ctx.ui }) });
       return;
     }
     if (method === 'POST' && pathname === '/inscription') {
@@ -956,7 +989,7 @@ export function createApp({ config, db, supplier, paymentProvider, logger: log =
       const confirm = String(form.password_confirm || '');
       const values = { email: String(form.email || '').slice(0, 254) };
       if (password !== confirm) {
-        h.html(400, layout({ title: 'Créer un compte', noindex: true, user: ctx.user, csrfToken: ctx.csrfToken, demoCatalog: !config.production && getSetting(db, 'catalog_source', 'inconnu') === 'demo', content: registerPage({ error: 'Les deux mots de passe ne correspondent pas.', values, csrfToken: ctx.csrfToken }) }));
+        h.html(400, layout({ title: 'Créer un compte', noindex: true, user: ctx.user, csrfToken: ctx.csrfToken, lang: ctx.lang, currency: ctx.currency, currentPath: ctx.currentPath, demoCatalog: !config.production && getSetting(db, 'catalog_source', 'inconnu') === 'demo', content: registerPage({ error: 'Les deux mots de passe ne correspondent pas.', values, csrfToken: ctx.csrfToken, ui: ctx.ui }) }));
         return;
       }
       try {
@@ -973,14 +1006,14 @@ export function createApp({ config, db, supplier, paymentProvider, logger: log =
           INVALID_PASSWORD: 'Le mot de passe doit contenir entre 10 et 128 caractères.',
         };
         if (!messages[error.code]) throw error;
-        h.html(400, layout({ title: 'Créer un compte', noindex: true, user: ctx.user, csrfToken: ctx.csrfToken, demoCatalog: !config.production && getSetting(db, 'catalog_source', 'inconnu') === 'demo', content: registerPage({ error: messages[error.code], values, csrfToken: ctx.csrfToken }) }));
+        h.html(400, layout({ title: 'Créer un compte', noindex: true, user: ctx.user, csrfToken: ctx.csrfToken, lang: ctx.lang, currency: ctx.currency, currentPath: ctx.currentPath, demoCatalog: !config.production && getSetting(db, 'catalog_source', 'inconnu') === 'demo', content: registerPage({ error: messages[error.code], values, csrfToken: ctx.csrfToken, ui: ctx.ui }) }));
       }
       return;
     }
     if (method === 'GET' && pathname === '/connexion') {
       const next = sanitizeNext(query.get('next'), '/compte');
       if (ctx.user) { h.redirect(next); return; }
-      h.render({ title: 'Connexion', noindex: true, content: loginPage({ next, csrfToken: ctx.csrfToken }) });
+      h.render({ title: 'Connexion', noindex: true, content: loginPage({ next, csrfToken: ctx.csrfToken, ui: ctx.ui }) });
       return;
     }
     if (method === 'POST' && pathname === '/connexion') {
@@ -991,7 +1024,7 @@ export function createApp({ config, db, supplier, paymentProvider, logger: log =
       rateLimitOrThrow(ctx, `login:${ip}:${sha256Hex(email).slice(0, 16)}`, 8, 15 * 60 * 1000);
       const user = await authenticate(db, email, String(form.password || ''));
       if (!user) {
-        h.html(401, layout({ title: 'Connexion', noindex: true, user: ctx.user, csrfToken: ctx.csrfToken, demoCatalog: !config.production && getSetting(db, 'catalog_source', 'inconnu') === 'demo', content: loginPage({ next, error: 'E-mail ou mot de passe incorrect.', values: { email: String(form.email || '').slice(0, 254) }, csrfToken: ctx.csrfToken }) }));
+        h.html(401, layout({ title: 'Connexion', noindex: true, user: ctx.user, csrfToken: ctx.csrfToken, lang: ctx.lang, currency: ctx.currency, currentPath: ctx.currentPath, demoCatalog: !config.production && getSetting(db, 'catalog_source', 'inconnu') === 'demo', content: loginPage({ next, error: 'E-mail ou mot de passe incorrect.', values: { email: String(form.email || '').slice(0, 254) }, csrfToken: ctx.csrfToken, ui: ctx.ui }) }));
         return;
       }
       const previous = cookies[COOKIE_SESSION];
@@ -1021,7 +1054,7 @@ export function createApp({ config, db, supplier, paymentProvider, logger: log =
       h.render({
         title: 'Mon compte',
         noindex: true,
-        content: accountPage({ user, orders: listUserOrders(db, user.id), searchParams: query }),
+        content: accountPage({ user, orders: listUserOrders(db, user.id), searchParams: query, ui: ctx.ui }),
       });
       return;
     }
@@ -1048,7 +1081,7 @@ export function createApp({ config, db, supplier, paymentProvider, logger: log =
       h.render({
         title: `Commande ${order.reference}`,
         noindex: true,
-        content: accountOrderPage({ order, delivery, qrDataUrl, searchParams: query }),
+        content: accountOrderPage({ order, delivery, qrDataUrl, searchParams: query, ui: ctx.ui }),
       });
       return;
     }

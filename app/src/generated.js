@@ -16,6 +16,6 @@ export const LEGAL_CONTENT = {
 };
 
 export const ASSET_VERSIONS = {
-  "css": "c58faacfe7",
+  "css": "dc2a9a84a5",
   "js": "a853e2b529"
 };

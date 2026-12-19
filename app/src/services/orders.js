@@ -2,6 +2,7 @@ import { newId, nowIso, tx } from '../db.js';
 import { randomToken, sha256Hex } from '../lib/crypto.js';
 import { EMAIL_RE, normalizeEmail } from './auth.js';
 import { TERMS_VERSION } from '../config.js';
+import { convertEurCentsToMinor, resolveCurrency } from '../lib/currencies.js';
 
 export const DESTINATION_REGION_ORDER = [
   'Europe', 'Asie', 'Afrique', 'Moyen-Orient', 'Amérique du Nord', 'Amérique du Sud', 'Caraïbes', 'Océanie',
@@ -88,13 +89,16 @@ function makeReference(db) {
   throw new Error('Impossible de générer une référence de commande');
 }
 
-export function createOrder(db, config, { sku, email, userId = null }) {
+export function createOrder(db, config, { sku, email, userId = null, currency = 'EUR', fxRates = null }) {
   const normalizedEmail = normalizeEmail(email);
   if (!EMAIL_RE.test(normalizedEmail) || normalizedEmail.length > 254) {
     throw Object.assign(new Error('Merci de saisir une adresse e-mail valide.'), { code: 'INVALID_EMAIL' });
   }
   const pkg = getPackageBySku(db, sku);
   if (!pkg) throw Object.assign(new Error('Cette offre n’est plus disponible.'), { code: 'PACKAGE_UNAVAILABLE' });
+
+  const targetCurrency = resolveCurrency(currency);
+  const totalMinor = targetCurrency === 'EUR' ? pkg.sale_price_cents : convertEurCentsToMinor(pkg.sale_price_cents, targetCurrency, fxRates);
 
   const id = newId();
   const reference = makeReference(db);
@@ -111,7 +115,7 @@ export function createOrder(db, config, { sku, email, userId = null }) {
         terms_version, created_at, updated_at
       ) VALUES (?, ?, ?, ?, ?, 'pending_payment', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).run(
-      id, reference, sha256Hex(rawToken), userId, normalizedEmail, pkg.sale_currency, pkg.sale_price_cents,
+      id, reference, sha256Hex(rawToken), userId, normalizedEmail, targetCurrency, totalMinor,
       pkg.id, pkg.sku, pkg.label, pkg.destination_slug, pkg.destination_name,
       formatDataLabel(pkg), pkg.validity_days, pkg.unit_cost_eur_cents, pkg.is_demo ? 1 : 0,
       config.paymentProvider, TERMS_VERSION, now, now,
@@ -119,11 +123,11 @@ export function createOrder(db, config, { sku, email, userId = null }) {
     db.prepare(`
       INSERT INTO payments (id, order_id, provider, status, amount_cents, currency, created_at, updated_at)
       VALUES (?, ?, ?, 'created', ?, ?, ?, ?)
-    `).run(paymentId, id, config.paymentProvider, pkg.sale_price_cents, pkg.sale_currency, now, now);
+    `).run(paymentId, id, config.paymentProvider, totalMinor, targetCurrency, now, now);
     db.prepare(`
       INSERT INTO audit_logs (actor_user_id, actor_role, action, entity_type, entity_id, metadata_json, created_at)
       VALUES (?, ?, 'order.created', 'order', ?, ?, ?)
-    `).run(userId, userId ? 'member' : 'visitor', id, JSON.stringify({ reference, sku: pkg.sku, total_cents: pkg.sale_price_cents, currency: pkg.sale_currency }), now);
+    `).run(userId, userId ? 'member' : 'visitor', id, JSON.stringify({ reference, sku: pkg.sku, total_cents: totalMinor, currency: targetCurrency }), now);
     return getOrderById(db, id);
   });
 

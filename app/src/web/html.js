@@ -15,11 +15,11 @@ export function formatUsd(cents) {
   return new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'USD' }).format((Number(cents) || 0) / 100);
 }
 
-export function formatDate(iso, withTime = true) {
+export function formatDate(iso, withTime = true, lang = 'fr') {
   if (!iso) return '—';
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return '—';
-  return new Intl.DateTimeFormat('fr-FR', {
+  return new Intl.DateTimeFormat(lang === 'en' ? 'en-GB' : 'fr-FR', {
     dateStyle: 'medium',
     ...(withTime ? { timeStyle: 'short' } : {}),
     timeZone: 'Europe/Paris',
@@ -30,7 +30,21 @@ export function safeJson(value) {
   return JSON.stringify(value).replace(/</g, '\\u003c');
 }
 
-export function statusBadge(status) {
+const STATUS_LABELS_EN = {
+  pending_payment: 'Awaiting payment',
+  paid: 'Paid',
+  provisioning: 'Preparing',
+  provisioned: 'Delivered',
+  provision_failed: 'To resume',
+  refund_pending: 'Refund in progress',
+  refunded: 'Refunded',
+  cancelled: 'Cancelled',
+};
+
+export function statusBadge(status, lang = 'fr') {
+  if (lang === 'en' && STATUS_LABELS_EN[status]) {
+    return `<span class="badge badge-${escapeHtml(status)}">${escapeHtml(STATUS_LABELS_EN[status])}</span>`;
+  }
   const labels = {
     pending_payment: 'En attente de paiement',
     paid: 'Payée',
@@ -59,9 +73,34 @@ export function statusBadge(status) {
   return `<span class="badge badge-${escapeHtml(status)}">${escapeHtml(labels[status] || status)}</span>`;
 }
 
-export function noticeFromQuery(searchParams) {
+const NOTICES_EN = {
+  ok: {
+    bienvenue: 'Welcome! Your account has been created.',
+    connected: 'You are logged in.',
+    cancelled: 'Payment cancelled.',
+  },
+  err: {
+    csrf: 'Form session expired. Please try again.',
+    invalid_credentials: 'Incorrect e-mail or password.',
+    invalid_email: 'Invalid e-mail address.',
+    invalid_password: 'Password must be between 10 and 128 characters.',
+    email_taken: 'An account already exists with this e-mail.',
+    rate_limited: 'Too many attempts. Please wait a moment.',
+    payment_unavailable: 'Payment is unavailable right now. No charge was made.',
+    invalid_offer: 'This plan is no longer available.',
+    terms_required: 'You must accept the terms of sale to continue.',
+  },
+};
+
+export function noticeFromQuery(searchParams, lang = 'fr') {
   const ok = searchParams.get('ok');
   const err = searchParams.get('erreur');
+  if (lang === 'en') {
+    return {
+      notice: NOTICES_EN.ok[ok] || null,
+      error: NOTICES_EN.err[err] || null,
+    };
+  }
   const okMessages = {
     bienvenue: 'Bienvenue ! Votre compte est créé.',
     connected: 'Vous êtes connecté.',
