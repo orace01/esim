@@ -1,5 +1,7 @@
 import { escapeHtml, formatEuro, noticeFromQuery, safeJson } from '../html.js';
 
+export { destinationPage } from './destination.js';
+
 function alerts({ notice, error }) {
   return `${notice ? `<div class="alert alert-success" role="status">${escapeHtml(notice)}</div>` : ''}
   ${error ? `<div class="alert alert-error" role="alert">${escapeHtml(error)}</div>` : ''}`;
@@ -182,27 +184,32 @@ export function destinationsPage({ destinations, total = destinations.length, re
       <p class="eyebrow">Catalogue</p>
       <h1>Destinations eSIM</h1>
       <p class="lead">${Number(total)} destinations disponibles : filtrez par région ou recherchez un pays, puis choisissez votre forfait data.</p>
-      <form class="search-form filters-form destination-filters" method="get" action="/destinations" role="search">
-        ${region ? `<input type="hidden" name="region" value="${escapeHtml(region)}">` : ''}
-        <label class="sr-only" for="q">Rechercher une destination</label>
-        <input id="q" name="q" type="search" value="${escapeHtml(query || '')}" placeholder="Rechercher un pays, une région…" maxlength="80">
-        <label class="sr-only" for="tri">Trier les destinations</label>
-        <select id="tri" name="tri">
-          <option value=""${sort === '' ? ' selected' : ''}>Populaires d’abord</option>
-          <option value="az"${sort === 'az' ? ' selected' : ''}>Nom (A → Z)</option>
-          <option value="prix"${sort === 'prix' ? ' selected' : ''}>Prix croissant</option>
-        </select>
-        <button class="btn btn-primary" type="submit">Rechercher</button>
-      </form>
+      <div class="filter-panel">
+        <form class="destination-filters" method="get" action="/destinations" role="search">
+          ${region ? `<input type="hidden" name="region" value="${escapeHtml(region)}">` : ''}
+          <div class="filter-search">
+            <span class="search-icon" aria-hidden="true">${ICONS.search}</span>
+            <label class="sr-only" for="q">Rechercher une destination</label>
+            <input id="q" name="q" type="search" value="${escapeHtml(query || '')}" placeholder="Rechercher un pays, une région…" maxlength="80">
+          </div>
+          <label class="sr-only" for="tri">Trier les destinations</label>
+          <select id="tri" name="tri" class="filter-select">
+            <option value=""${sort === '' ? ' selected' : ''}>Populaires d’abord</option>
+            <option value="az"${sort === 'az' ? ' selected' : ''}>Nom (A → Z)</option>
+            <option value="prix"${sort === 'prix' ? ' selected' : ''}>Prix croissant</option>
+          </select>
+          <button class="btn btn-primary filter-submit" type="submit">Rechercher</button>
+        </form>
+        <nav class="filter-chips" aria-label="Filtrer par région">
+          <a class="filter-chip${region ? '' : ' is-active'}" href="${escapeHtml(destinationsUrl({ q: query, tri: sort }))}">Toutes <span>${Number(total)}</span></a>
+          ${regions.map((r) => `<a class="filter-chip${region === r.region ? ' is-active' : ''}" href="${escapeHtml(destinationsUrl({ q: query, region: r.region, tri: sort }))}"${region === r.region ? ' aria-current="true"' : ''}>${escapeHtml(r.region)} <span>${Number(r.count)}</span></a>`).join('')}
+        </nav>
+      </div>
       ${alerts({ notice, error })}
     </div>
   </section>
   <section class="section section-tight">
     <div class="container">
-      <nav class="filter-chips" aria-label="Filtrer par région">
-        <a class="filter-chip${region ? '' : ' is-active'}" href="${escapeHtml(destinationsUrl({ q: query, tri: sort }))}">Toutes <span>${Number(total)}</span></a>
-        ${regions.map((r) => `<a class="filter-chip${region === r.region ? ' is-active' : ''}" href="${escapeHtml(destinationsUrl({ q: query, region: r.region, tri: sort }))}"${region === r.region ? ' aria-current="true"' : ''}>${escapeHtml(r.region)} <span>${Number(r.count)}</span></a>`).join('')}
-      </nav>
       <div class="results-bar">
         <p class="small muted">${count} destination${count > 1 ? 's' : ''}${summaryParts.length ? ` ${summaryParts.join(' ')}` : ''}</p>
         ${activeFilters ? '<a class="small" href="/destinations">Réinitialiser les filtres</a>' : ''}
@@ -210,55 +217,6 @@ export function destinationsPage({ destinations, total = destinations.length, re
       ${count === 0
         ? `<div class="empty-state"><h2>Aucune destination trouvée</h2><p>Essayez un autre nom de pays ou une autre région, ou <a href="/destinations">affichez toutes les destinations</a>.</p></div>`
         : `<div class="grid-4">${destinations.map(destinationCard).join('')}</div>`}
-    </div>
-  </section>`;
-}
-
-export function destinationPage({ destination, packages, searchParams }) {
-  const { notice, error } = noticeFromQuery(searchParams);
-  const cards = packages.map((pkg) => `
-    <article class="card package-card${pkg.is_demo ? ' demo-offer' : ''}">
-      <div class="package-head">
-        <h3>${escapeHtml(pkg.label)}</h3>
-        ${pkg.is_demo ? '<span class="badge badge-demo">Démo</span>' : ''}
-      </div>
-      <dl class="spec-list">
-        <div><dt>Data</dt><dd>${pkg.is_unlimited ? 'Illimité' : escapeHtml(pkg.label.split(' — ')[0])}</dd></div>
-        <div><dt>Validité</dt><dd>${Number(pkg.validity_days)} jours</dd></div>
-      </dl>
-      <p class="package-price">${formatEuro(pkg.sale_price_cents)}</p>
-      <a class="btn btn-primary btn-block" href="/commande?offre=${encodeURIComponent(pkg.sku)}">Choisir cette offre</a>
-    </article>`).join('');
-  return `
-  <section class="page-head">
-    <div class="container">
-      <nav class="breadcrumb" aria-label="Fil d’Ariane"><a href="/">Accueil</a><span aria-hidden="true">/</span><a href="/destinations">Destinations</a><span aria-hidden="true">/</span><span aria-current="page">${escapeHtml(destination.name_fr)}</span></nav>
-      <p class="eyebrow">${escapeHtml(destination.region || 'Destination')}</p>
-      <h1>eSIM ${escapeHtml(destination.name_fr)}</h1>
-      <p class="lead">${escapeHtml(destination.summary_fr)}</p>
-      ${alerts({ notice, error })}
-      ${searchParams?.get('cancelled') === '1' ? '<div class="alert alert-info" role="status">Paiement interrompu. Aucune somme n’a été débitée.</div>' : ''}
-    </div>
-  </section>
-  <section class="section section-tight">
-    <div class="container">
-      <div class="notice-box">
-        <strong>À vérifier avant d’acheter :</strong> votre téléphone doit être compatible eSIM et désimlocké. La couverture dépend des réseaux locaux disponibles sur place. ${escapeHtml(destination.coverage_note)}
-      </div>
-      ${packages.length === 0
-        ? '<div class="empty-state"><h2>Aucune offre active</h2><p>Cette destination n’a pas encore de forfait disponible.</p></div>'
-        : `<div class="grid-4">${cards}</div>`}
-    </div>
-  </section>
-  <section class="section section-alt">
-    <div class="container narrow">
-      <h2>Installer votre eSIM</h2>
-      <ol class="steps steps-large">
-        <li><strong>Avant le départ, installez l’eSIM</strong> en scannant le QR code depuis un autre écran ou en suivant l’installation manuelle. Vous aurez besoin d’une connexion Wi-Fi.</li>
-        <li><strong>À l’arrivée, activez la ligne eSIM</strong> et autorisez l’itinérance des données pour cette ligne si votre appareil le demande.</li>
-        <li><strong>Gardez votre carte SIM habituelle</strong> pour vos appels et SMS. Vérifiez que la ligne eSIM est bien celle utilisée pour les données mobiles.</li>
-      </ol>
-      <p class="small muted">Les instructions exactes peuvent varier selon le modèle de téléphone et le fournisseur. Le détail fourni avec votre commande fait foi.</p>
     </div>
   </section>`;
 }

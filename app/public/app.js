@@ -196,6 +196,42 @@
     });
   }
 
+  var packageForm = document.querySelector('[data-package-form]');
+  if (packageForm) {
+    var planInputs = Array.prototype.slice.call(packageForm.querySelectorAll('[data-plan-input]'));
+    var summaryData = document.querySelector('[data-summary-data]');
+    var summaryValidity = document.querySelector('[data-summary-validity]');
+    var summaryPerGo = document.querySelector('[data-summary-per-go]');
+    var mobileSummaryPlan = document.querySelector('[data-mobile-summary-plan]');
+    var summaryDemo = document.querySelector('[data-summary-demo]');
+
+    var updateSelectedPlan = function (input) {
+      if (!input) return;
+      var data = input.getAttribute('data-data') || '';
+      var validity = input.getAttribute('data-validity') || '';
+      var price = input.getAttribute('data-price') || '';
+      var perGo = input.getAttribute('data-per-go') || '';
+      planInputs.forEach(function (planInput) {
+        var option = planInput.closest('[data-plan-option]');
+        if (option) option.classList.toggle('is-selected', planInput === input);
+      });
+      if (summaryData) summaryData.textContent = data;
+      if (summaryValidity) summaryValidity.textContent = validity;
+      if (mobileSummaryPlan) mobileSummaryPlan.textContent = data + ' · ' + validity;
+      document.querySelectorAll('[data-summary-price]').forEach(function (element) { element.textContent = price; });
+      if (summaryPerGo) {
+        summaryPerGo.textContent = perGo;
+        summaryPerGo.hidden = !perGo;
+      }
+      if (summaryDemo) summaryDemo.hidden = input.getAttribute('data-demo') !== '1';
+    };
+
+    planInputs.forEach(function (input) {
+      input.addEventListener('change', function () { updateSelectedPlan(input); });
+    });
+    updateSelectedPlan(packageForm.querySelector('[data-plan-input]:checked') || planInputs[0]);
+  }
+
   document.querySelectorAll('[data-copy-target]').forEach(function (button) {
     button.addEventListener('click', function () {
       var target = document.getElementById(button.getAttribute('data-copy-target'));

@@ -1,4 +1,21 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { fileURLToPath } from 'node:url';
 import { escapeHtml } from '../html.js';
+
+const PUBLIC_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../public');
+
+function assetVersion(file) {
+  try {
+    return crypto.createHash('sha256').update(fs.readFileSync(path.join(PUBLIC_DIR, file))).digest('hex').slice(0, 10);
+  } catch {
+    return '1';
+  }
+}
+
+const CSS_VERSION = assetVersion('styles.css');
+const JS_VERSION = assetVersion('app.js');
 
 export function layout({ title, description = '', user = null, csrfToken = '', demoCatalog = false, content = '', noindex = false, bodyClass = '' }) {
   const staff = user && (user.role === 'admin' || user.role === 'support');
@@ -10,8 +27,8 @@ export function layout({ title, description = '', user = null, csrfToken = '', d
   <title>${escapeHtml(title)} — TrekSIM</title>
   <meta name="description" content="${escapeHtml(description || 'Forfaits eSIM data internationaux : achetez, recevez votre QR code et connectez-vous à l’arrivée.')}">
   ${noindex ? '<meta name="robots" content="noindex, nofollow">' : ''}
-  <link rel="stylesheet" href="/static/styles.css">
-  <script src="/static/app.js" defer></script>
+  <link rel="stylesheet" href="/static/styles.css?v=${CSS_VERSION}">
+  <script src="/static/app.js?v=${JS_VERSION}" defer></script>
 </head>
 <body class="${escapeHtml(bodyClass)}">
   <a class="skip-link" href="#contenu">Aller au contenu</a>

@@ -84,6 +84,11 @@ test('pages publiques, en-têtes de sécurité et documents juridiques', async (
   assert.equal(allemagne.status, 200);
   assert.match(allemagne.text, /eSIM Allemagne/);
   assert.match(allemagne.text, /Choisir cette offre/);
+  assert.match(allemagne.text, /data-package-form/);
+  assert.match(allemagne.text, /Détails du forfait/);
+  assert.match(allemagne.text, /Spécifications techniques/);
+  assert.match(allemagne.text, /Questions fréquentes/);
+  assert.equal((allemagne.text.match(/<h1[\s>]/g) || []).length, 1);
 
   const xss = await client.get(`/destinations?q=${encodeURIComponent('<script>alert(1)</script>')}`);
   assert.equal(xss.status, 200);
@@ -92,9 +97,12 @@ test('pages publiques, en-têtes de sécurité et documents juridiques', async (
 
   const dest = await client.get('/esim/portugal');
   assert.equal(dest.status, 200);
-  assert.match(dest.text, /href="\/commande\?offre=demo-portugal-1go-7j"/);
+  assert.match(dest.text, /value="demo-portugal-1go-7j" checked/);
+  assert.match(dest.text, /form="country-package-form"/);
   assert.match(dest.text, /4,90\s*€/);
   assert.match(dest.text, /Démo/);
+  assert.match(dest.text, /href="\/esim\/espagne"/);
+  assert.match(dest.text, /data-summary-data>1 Go/);
 
   assert.equal((await client.get('/esim/destination-inconnue')).status, 404);
   assert.equal((await client.get('/page-inconnue')).status, 404);

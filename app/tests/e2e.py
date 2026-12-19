@@ -156,10 +156,20 @@ db.close();
             page.click('a[href="/esim/portugal"]')
             page.wait_for_url("**/esim/portugal")
             assert page.locator("h1").inner_text().strip() == "eSIM Portugal"
-            assert page.locator(".package-card").count() == 4
+            assert page.locator(".country-plan").count() == 4
+            assert page.locator(".related-country-card").count() >= 1
+            assert page.evaluate("document.documentElement.scrollWidth > window.innerWidth + 1") is False
+
+            # Sélection dynamique : le récapitulatif suit le forfait choisi.
+            page.locator('[data-plan-option]:has(input[value="demo-portugal-3go-15j"])').click()
+            assert page.locator('input[value="demo-portugal-3go-15j"]').is_checked()
+            assert page.locator("[data-summary-data]").inner_text() == "3 Go"
+            assert page.locator("[data-summary-validity]").inner_text() == "15 jours"
+            page.screenshot(path=str(tmpdir / "destination-desktop.png"), full_page=True)
+            page.locator('[data-plan-option]:has(input[value="demo-portugal-1go-7j"])').click()
 
             # 2. Commande invité : formulaire, validation CGV, paiement simulé.
-            page.click('a[href^="/commande?offre=demo-portugal-1go-7j"]')
+            page.locator("[data-plan-submit]").click()
             page.wait_for_url("**/commande?offre=demo-portugal-1go-7j")
             assert page.locator("h1").inner_text().strip() == "Finaliser votre commande"
             assert "4,90" in page.locator(".summary-total").inner_text()
@@ -250,7 +260,11 @@ db.close();
 
             # Commande connectée : rattachée au compte.
             account_page.goto(base + "/esim/japon", wait_until="networkidle")
-            account_page.click('a[href^="/commande?offre=demo-japon-1go-7j"]')
+            assert account_page.locator(".country-plan").count() == 4
+            assert account_page.locator("[data-mobile-buy-bar]").is_visible()
+            assert account_page.evaluate("document.documentElement.scrollWidth > window.innerWidth + 1") is False
+            account_page.screenshot(path=str(tmpdir / "destination-mobile.png"), full_page=True)
+            account_page.locator("[data-mobile-plan-submit]").click()
             account_page.wait_for_url("**/commande?offre=demo-japon-1go-7j")
             assert account_page.input_value("#email") == member_email
             account_page.check("#terms")

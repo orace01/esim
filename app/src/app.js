@@ -445,11 +445,14 @@ export function createApp({ config, db, supplier, paymentProvider, logger: log =
         return;
       }
       const packages = listPackagesForDestination(db, destination.id);
-      const fromPrice = packages.length ? Math.min(...packages.map((p) => p.sale_price_cents)) : null;
+      const relatedDestinations = listDestinations(db, destination.region ? { region: destination.region } : {})
+        .filter((item) => item.id !== destination.id)
+        .slice(0, 6);
       h.render({
         title: `eSIM ${destination.name_fr} — forfaits data`,
-        description: destination.summary_fr,
-        content: destinationPage({ destination, packages, searchParams: query }),
+        description: `${destination.summary_fr} Comparez les forfaits data, la validité et les prix en euros pour votre voyage.`,
+        content: destinationPage({ destination, packages, relatedDestinations, searchParams: query }),
+        bodyClass: packages.length ? 'destination-page has-mobile-buy-bar' : 'destination-page',
       });
       return;
     }
