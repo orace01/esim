@@ -24,7 +24,6 @@ function destinationCard(dest) {
       <span class="muted small">${escapeHtml(dest.region || '')}</span>
     </div>
     <h3><a href="/esim/${escapeHtml(dest.slug)}">eSIM ${escapeHtml(dest.name_fr)}</a></h3>
-    <p class="muted destination-summary">${escapeHtml(dest.summary_fr)}</p>
     <div class="destination-foot">
       <p class="price-line"><strong>${escapeHtml(from)}</strong> <span class="muted small">· ${Number(dest.package_count || 0)} offre(s)</span></p>
       <a class="card-arrow" href="/esim/${escapeHtml(dest.slug)}" aria-label="Voir les forfaits eSIM ${escapeHtml(dest.name_fr)}" data-destination-arrow>${ICONS.arrow}</a>
@@ -60,10 +59,9 @@ export function homePage({ destinations, regions = [], searchParams, user }) {
     <div class="container hero-inner">
       <div class="hero-badge-row">
         <span class="pill-badge">${ICONS.globe}<span>eSIM data de voyage</span></span>
-        <span class="pill-badge pill-badge-soft">Prix en EUR · Interface française</span>
       </div>
-      <h1 class="hero-title">Votre forfait data prêt<br class="hide-sm"> avant l’embarquement.</h1>
-      <p class="lead hero-lead">Choisissez votre destination, payez en ligne et recevez un QR code d’installation. À l’arrivée, activez votre eSIM et gardez votre carte SIM habituelle pour vos appels et messages.</p>
+      <h1 class="hero-title">Votre eSIM data,<br class="hide-sm"> prête avant le départ.</h1>
+      <p class="lead hero-lead">Choisissez votre destination, payez en ligne et recevez votre QR code. Votre carte SIM reste dans votre téléphone.</p>
       <form class="search-form search-pill" method="get" action="/destinations" role="search" data-destination-search data-destinations="${escapeHtml(safeJson(searchIndex))}">
         <label class="sr-only" for="destination-search">Où allez-vous ?</label>
         <span class="search-icon" aria-hidden="true">${ICONS.search}</span>
@@ -72,13 +70,13 @@ export function homePage({ destinations, regions = [], searchParams, user }) {
         <div class="search-suggestions" id="destination-suggestions" role="listbox" aria-label="Destinations suggérées" data-search-suggestions hidden></div>
       </form>
       <div class="quick-destinations">
-        <span class="small muted">Destinations populaires :</span>
+        <span class="small muted">Populaires :</span>
         ${quick.map((d) => `<a class="chip" href="/esim/${escapeHtml(d.slug)}">${escapeHtml(d.name_fr)}</a>`).join('')}
       </div>
       <ul class="hero-facts" aria-label="Points clés">
-        <li>${ICONS.bolt}<span>Commande en ligne, sans carte SIM physique</span></li>
-        <li>${ICONS.qr}<span>QR code et instructions après paiement</span></li>
-        <li>${ICONS.shield}<span>Paiement traité par un prestataire sécurisé</span></li>
+        <li>${ICONS.bolt}<span>Commande en ligne</span></li>
+        <li>${ICONS.qr}<span>QR code après paiement</span></li>
+        <li>${ICONS.shield}<span>Paiement sécurisé</span></li>
       </ul>
     </div>
   </section>
@@ -89,7 +87,6 @@ export function homePage({ destinations, regions = [], searchParams, user }) {
         ${alerts({ notice, error })}
         <div class="section-head">
           <div>
-            <p class="eyebrow">Destinations</p>
             <h2 id="titres-populaires">Destinations populaires</h2>
           </div>
           <a class="btn btn-ghost" href="/destinations">Toutes les destinations (${total}) ${ICONS.arrow}</a>
@@ -101,7 +98,7 @@ export function homePage({ destinations, regions = [], searchParams, user }) {
         <div class="grid-4">
           ${popular.map(destinationCard).join('')}
         </div>
-        <p class="small muted sheet-note">Vérifiez que votre téléphone est compatible eSIM et désimlocké avant l’achat.</p>
+        <p class="small muted sheet-note">Votre téléphone doit être compatible eSIM et désimlocké.</p>
       </div>
     </div>
   </section>
@@ -110,26 +107,25 @@ export function homePage({ destinations, regions = [], searchParams, user }) {
     <div class="container">
       <div class="section-head">
         <div>
-          <p class="eyebrow">Parcours</p>
-          <h2 id="titre-comment">Trois étapes, aucune carte SIM à retirer</h2>
+          <p class="eyebrow">En 3 étapes</p>
+          <h2 id="titre-comment">Comment ça marche</h2>
         </div>
-        <p class="small muted section-aside">Une eSIM est un profil numérique : vous pouvez garder votre SIM physique pour les appels et SMS.</p>
       </div>
       <div class="grid-3">
         <article class="card step-card">
           <span class="step-num">1</span>
-          <h3>Choisir son forfait</h3>
-          <p>Comparez les volumes de data et les durées de validité par destination. Les prix affichés sont en euros, TTC selon la configuration légale à confirmer.</p>
+          <h3>Choisissez votre forfait</h3>
+          <p>Comparez les données et la durée selon votre destination.</p>
         </article>
         <article class="card step-card">
           <span class="step-num">2</span>
-          <h3>Payer sans compte obligatoire</h3>
-          <p>Vous pouvez commander en invité ou créer un compte pour retrouver vos commandes. Le paiement réel sera activé après configuration du compte marchand.</p>
+          <h3>Payez en ligne</h3>
+          <p>En invité ou avec votre compte, via un paiement sécurisé.</p>
         </article>
         <article class="card step-card">
           <span class="step-num">3</span>
-          <h3>Installer et activer</h3>
-          <p>Après confirmation du paiement, votre QR code et les instructions apparaissent dans votre espace commande. Installez l’eSIM avant le départ, activez-la à l’arrivée.</p>
+          <h3>Installez votre eSIM</h3>
+          <p>Recevez votre QR code après paiement. Installez-le avant le départ, activez à l’arrivée.</p>
         </article>
       </div>
     </div>
@@ -138,31 +134,29 @@ export function homePage({ destinations, regions = [], searchParams, user }) {
   <section class="section" aria-labelledby="titre-questions">
     <div class="container faq-layout">
       <div class="faq-intro">
-        <p class="eyebrow">Questions fréquentes</p>
-        <h2 id="titre-questions">Ce qu’il faut savoir avant d’acheter</h2>
-        <p class="muted">Des réponses simples sur la compatibilité, la livraison et l’installation de votre eSIM.</p>
+        <p class="eyebrow">FAQ</p>
+        <h2 id="titre-questions">Questions fréquentes</h2>
       </div>
       <div class="faq-list">
         <details class="faq">
           <summary>Mon téléphone est-il compatible ?</summary>
-          <p>Votre téléphone doit être compatible eSIM et désimlocké. Les listes dépendent des modèles et des opérateurs : vérifiez les réglages de votre appareil ou la documentation du fabricant avant l’achat.</p>
+          <p>Il doit être compatible eSIM et désimlocké. Vérifiez dans les réglages de votre téléphone.</p>
         </details>
         <details class="faq">
           <summary>Quand vais-je recevoir mon eSIM ?</summary>
-          <p>La livraison intervient après la confirmation du paiement par le prestataire. En cas d’indisponibilité temporaire du fournisseur, la commande reste payée et une nouvelle tentative de livraison est possible depuis le support ou l’administration.</p>
+          <p>Dès que le paiement est confirmé : QR code et instructions dans votre commande.</p>
         </details>
         <details class="faq">
-          <summary>Puis-je utiliser WhatsApp et mon numéro habituel ?</summary>
-          <p>Oui, votre carte SIM physique peut rester active pour vos appels et messages si votre téléphone gère deux lignes. Les applications comme WhatsApp fonctionnent avec la connexion data de l’eSIM.</p>
+          <summary>Puis-je garder mon numéro et WhatsApp ?</summary>
+          <p>Oui. Gardez votre carte SIM pour les appels et SMS ; l’eSIM sert pour les données.</p>
         </details>
         <details class="faq">
-          <summary>Comment fonctionnent les remboursements ?</summary>
-          <p>La politique complète est disponible dans la page <a href="/legal/remboursement">Politique de remboursement</a>. Une eSIM déjà installée ou activée peut ne plus être remboursable ; les conditions définitives dépendent aussi du fournisseur.</p>
+          <summary>Et les remboursements ?</summary>
+          <p>Consultez la <a href="/legal/remboursement">politique de remboursement</a>. Une eSIM installée ou activée peut ne plus être remboursable.</p>
         </details>
         <div class="cta-band">
           <div>
-            <h2>Une question sur une destination ou une commande ?</h2>
-            <p class="muted">Écrivez-nous depuis le formulaire de support : chaque demande reçoit une référence.</p>
+            <h2>Besoin d’aide ?</h2>
           </div>
           <a class="btn btn-accent" href="/contact">Contacter le support</a>
         </div>
@@ -181,16 +175,15 @@ export function destinationsPage({ destinations, total = destinations.length, re
   return `
   <section class="page-head">
     <div class="container">
-      <p class="eyebrow">Catalogue</p>
       <h1>Destinations eSIM</h1>
-      <p class="lead">${Number(total)} destinations disponibles : filtrez par région ou recherchez un pays, puis choisissez votre forfait data.</p>
+      <p class="lead">${Number(total)} destinations disponibles.</p>
       <div class="filter-panel">
         <form class="destination-filters" method="get" action="/destinations" role="search">
           ${region ? `<input type="hidden" name="region" value="${escapeHtml(region)}">` : ''}
           <div class="filter-search">
             <span class="search-icon" aria-hidden="true">${ICONS.search}</span>
             <label class="sr-only" for="q">Rechercher une destination</label>
-            <input id="q" name="q" type="search" value="${escapeHtml(query || '')}" placeholder="Rechercher un pays, une région…" maxlength="80">
+            <input id="q" name="q" type="search" value="${escapeHtml(query || '')}" placeholder="Rechercher un pays…" maxlength="80">
           </div>
           <label class="sr-only" for="tri">Trier les destinations</label>
           <select id="tri" name="tri" class="filter-select">
@@ -212,10 +205,10 @@ export function destinationsPage({ destinations, total = destinations.length, re
     <div class="container">
       <div class="results-bar">
         <p class="small muted">${count} destination${count > 1 ? 's' : ''}${summaryParts.length ? ` ${summaryParts.join(' ')}` : ''}</p>
-        ${activeFilters ? '<a class="small" href="/destinations">Réinitialiser les filtres</a>' : ''}
+        ${activeFilters ? '<a class="small" href="/destinations">Réinitialiser</a>' : ''}
       </div>
       ${count === 0
-        ? `<div class="empty-state"><h2>Aucune destination trouvée</h2><p>Essayez un autre nom de pays ou une autre région, ou <a href="/destinations">affichez toutes les destinations</a>.</p></div>`
+        ? `<div class="empty-state"><h2>Aucune destination trouvée</h2><p>Essayez un autre pays ou une autre région.</p><p><a class="btn btn-ghost" href="/destinations">Toutes les destinations</a></p></div>`
         : `<div class="grid-4">${destinations.map(destinationCard).join('')}</div>`}
     </div>
   </section>`;
@@ -228,7 +221,7 @@ export function checkoutPage({ pkg, email, user, notice, error, csrfToken = '' }
     <div class="container narrow">
       <p class="eyebrow">Commande</p>
       <h1>Finaliser votre commande</h1>
-      <p class="lead">Vous commandez l’offre <strong>${escapeHtml(pkg.label)}</strong> pour l’<strong>${escapeHtml(destination.name_fr)}</strong>.</p>
+      <p class="lead">Offre <strong>${escapeHtml(pkg.label)}</strong> — <strong>${escapeHtml(destination.name_fr)}</strong>.</p>
       ${alerts({ notice, error })}
     </div>
   </section>
@@ -241,15 +234,15 @@ export function checkoutPage({ pkg, email, user, notice, error, csrfToken = '' }
         <div class="field">
           <label for="email">Adresse e-mail</label>
           <input id="email" name="email" type="email" autocomplete="email" required maxlength="254" value="${escapeHtml(email || user?.email || '')}" aria-describedby="email-help">
-          <p id="email-help" class="hint">Sert à identifier votre commande et à vous contacter en cas de problème de livraison. Aucun e-mail réel n’est envoyé tant que le service d’e-mail n’est pas configuré.</p>
+          <p id="email-help" class="hint">Pour identifier votre commande et vous contacter si besoin.</p>
         </div>
         <div class="field checkbox-field">
           <input id="terms" name="terms" type="checkbox" value="1" required>
-          <label for="terms">J’accepte les <a href="/legal/cgv" target="_blank" rel="noopener">conditions générales de vente</a>, la <a href="/legal/confidentialite" target="_blank" rel="noopener">politique de confidentialité</a> et la <a href="/legal/remboursement" target="_blank" rel="noopener">politique de remboursement</a>. Je reconnais que l’eSIM est un contenu numérique fourni après paiement.</label>
+          <label for="terms">J’accepte les <a href="/legal/cgv" target="_blank" rel="noopener">CGV</a>, la <a href="/legal/confidentialite" target="_blank" rel="noopener">politique de confidentialité</a> et la <a href="/legal/remboursement" target="_blank" rel="noopener">politique de remboursement</a>. Je reconnais que l’eSIM est un contenu numérique fourni après paiement.</label>
         </div>
-        <p class="small muted">Le montant final est recalculé côté serveur à partir de l’offre enregistrée. Aucune donnée de carte bancaire n’est stockée sur ce site : le paiement réel utilise une page hébergée par le prestataire.</p>
+        <p class="small muted">Paiement sécurisé via une page hébergée. Aucune donnée bancaire n’est stockée sur ce site.</p>
         <button class="btn btn-primary btn-block btn-lg" type="submit">Payer ${formatEuro(pkg.sale_price_cents)}</button>
-        ${!user ? '<p class="small muted center">Vous pouvez commander sans compte. <a href="/connexion?next=/commande%3Foffre%3D' + encodeURIComponent(pkg.sku) + '">Se connecter</a> pour retrouver la commande dans votre compte.</p>' : '<p class="small muted center">Commande rattachée à votre compte.</p>'}
+        ${!user ? '<p class="small muted center">Sans compte ou <a href="/connexion?next=/commande%3Foffre%3D' + encodeURIComponent(pkg.sku) + '">connectez-vous</a> pour retrouver vos commandes.</p>' : '<p class="small muted center">Commande rattachée à votre compte.</p>'}
       </form>
       <aside class="card summary-card" aria-labelledby="recap-titre">
         <h2 id="recap-titre">Récapitulatif</h2>
@@ -259,7 +252,7 @@ export function checkoutPage({ pkg, email, user, notice, error, csrfToken = '' }
         <div class="summary-row"><span>Livraison</span><strong>QR code après paiement</strong></div>
         <hr>
         <div class="summary-total"><span>Total</span><strong>${formatEuro(pkg.sale_price_cents)}</strong></div>
-        <p class="small muted">Devise : EUR. Prix TTC selon la configuration fiscale à confirmer. ${pkg.is_demo ? 'Offre de démonstration : aucun débit réel, aucune connectivité réelle.' : ''}</p>
+        <p class="small muted">Prix en EUR, TTC. ${pkg.is_demo ? 'Démonstration : aucun débit réel.' : ''}</p>
       </aside>
     </div>
   </section>`;
@@ -271,12 +264,12 @@ export function contactPage({ user, successRef, error, values = {}, csrfToken = 
     <div class="container narrow">
       <p class="eyebrow">Support</p>
       <h1>Une question ? Écrivez-nous.</h1>
-      <p class="lead">Décrivez votre demande. Si elle concerne une commande, indiquez sa référence (format TRK-…). Chaque demande reçoit une référence de suivi.</p>
+      <p class="lead">Indiquez la référence de votre commande (TRK-…) si votre demande la concerne.</p>
     </div>
   </section>
   <section class="section section-tight">
     <div class="container narrow">
-      ${successRef ? `<div class="alert alert-success" role="status">Votre demande a bien été enregistrée sous la référence <strong>${escapeHtml(successRef)}</strong>. Conservez-la pour tout suivi.</div>` : ''}
+      ${successRef ? `<div class="alert alert-success" role="status">Demande enregistrée sous la référence <strong>${escapeHtml(successRef)}</strong>.</div>` : ''}
       ${error ? `<div class="alert alert-error" role="alert">${escapeHtml(error)}</div>` : ''}
       <form class="card form-card" method="post" action="/contact">
         <input type="hidden" name="_csrf" value="${escapeHtml(csrfToken)}">
@@ -307,7 +300,7 @@ export function contactPage({ user, successRef, error, values = {}, csrfToken = 
           <textarea id="message" name="message" rows="6" required maxlength="4000">${escapeHtml(values.message || '')}</textarea>
         </div>
         <button class="btn btn-primary" type="submit">Envoyer la demande</button>
-        <p class="small muted">Ne transmettez jamais de mot de passe, de clé API, de code bancaire ou de code de sécurité par ce formulaire.</p>
+        <p class="small muted">Ne transmettez jamais de mot de passe ni de données bancaires.</p>
       </form>
     </div>
   </section>`;
@@ -333,7 +326,7 @@ export function demoPaymentPage({ payment, order, token, csrfToken = '' }) {
     <div class="container narrow">
       <p class="eyebrow">Paiement de démonstration</p>
       <h1>Simuler le paiement</h1>
-      <div class="alert alert-info" role="status">Environnement de démonstration : aucun débit réel ne sera effectué. Le paiement de production n’est pas configuré.</div>
+      <div class="alert alert-info" role="status">Mode démonstration : aucun débit réel.</div>
     </div>
   </section>
   <section class="section section-tight">
@@ -343,7 +336,7 @@ export function demoPaymentPage({ payment, order, token, csrfToken = '' }) {
         <div class="summary-row"><span>Offre</span><strong>${escapeHtml(order.package_label)} — ${escapeHtml(order.destination_name)}</strong></div>
         <div class="summary-row"><span>E-mail</span><strong>${escapeHtml(order.email)}</strong></div>
         <div class="summary-total"><span>Montant simulé</span><strong>${formatEuro(order.total_cents)}</strong></div>
-        <p class="small muted">Statut du paiement : ${escapeHtml(payment.status)}. En production, vous seriez redirigé vers la page sécurisée du prestataire de paiement.</p>
+        <p class="small muted">Statut : ${escapeHtml(payment.status)}.</p>
         ${payment.status === 'pending' ? `
         <form method="post" action="/demo-paiement/${encodeURIComponent(payment.provider_ref)}" class="button-row">
           <input type="hidden" name="_csrf" value="${escapeHtml(csrfToken)}">
