@@ -10,9 +10,6 @@ function alerts({ notice, error }) {
 const ICONS = {
   search: '<svg class="icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.2-3.2"></path></svg>',
   globe: '<svg class="icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3Z"></path></svg>',
-  bolt: '<svg class="icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 4.5 13.5H11L10 22l8.5-11.5H12L13 2Z"></path></svg>',
-  shield: '<svg class="icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 5 6v5c0 4.4 3 8.3 7 10 4-1.7 7-5.6 7-10V6l-7-3Z"></path><path d="m9 12 2 2 4-4"></path></svg>',
-  qr: '<svg class="icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"></rect><rect x="14" y="3" width="7" height="7" rx="1.5"></rect><rect x="3" y="14" width="7" height="7" rx="1.5"></rect><path d="M14 14h3v3h-3zM20 14v.01M14 20v.01M17 20h3v-3"></path></svg>',
   arrow: '<svg class="icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>',
 };
 
@@ -61,7 +58,6 @@ export function homePage({ destinations, regions = [], searchParams, user }) {
         <span class="pill-badge">${ICONS.globe}<span>eSIM data de voyage</span></span>
       </div>
       <h1 class="hero-title">Votre eSIM data,<br class="hide-sm"> prête avant le départ.</h1>
-      <p class="lead hero-lead">Choisissez votre destination, payez en ligne et recevez votre QR code. Votre carte SIM reste dans votre téléphone.</p>
       <form class="search-form search-pill" method="get" action="/destinations" role="search" data-destination-search data-destinations="${escapeHtml(safeJson(searchIndex))}">
         <label class="sr-only" for="destination-search">Où allez-vous ?</label>
         <span class="search-icon" aria-hidden="true">${ICONS.search}</span>
@@ -73,11 +69,6 @@ export function homePage({ destinations, regions = [], searchParams, user }) {
         <span class="small muted">Populaires :</span>
         ${quick.map((d) => `<a class="chip" href="/esim/${escapeHtml(d.slug)}">${escapeHtml(d.name_fr)}</a>`).join('')}
       </div>
-      <ul class="hero-facts" aria-label="Points clés">
-        <li>${ICONS.bolt}<span>Commande en ligne</span></li>
-        <li>${ICONS.qr}<span>QR code après paiement</span></li>
-        <li>${ICONS.shield}<span>Paiement sécurisé</span></li>
-      </ul>
     </div>
   </section>
 
